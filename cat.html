@@ -325,6 +325,51 @@
     .sofa-pillow-left { left:17%; transform:skewX(10deg) rotate(-13deg); }
     .sofa-pillow-right { right:17%; transform:skewX(-10deg) rotate(13deg); }
     .cat-seat-preview .sofa-art { bottom:9%; width:min(94%,189px); height:79%; }
+    .cat-portrait[data-equipped-seat="luxurious-sofa"] { --pet-seat-bottom:94px; min-height:286px; }
+    .cat-portrait[data-equipped-seat="luxurious-sofa"] .cat-box-layer, .cat-portrait .throne-art { display:none; }
+    .cat-portrait[data-equipped-seat="luxurious-sofa"] .throne-art { display:block; }
+    .throne-art {
+      position:absolute; bottom:10px; left:var(--box-center); width:min(182px, 90%); height:262px;
+      translate:-50% 0; pointer-events:none; filter:drop-shadow(0 4px 5px #000a);
+    }
+    .throne-art span { position:absolute; display:block; }
+    .throne-crown {
+      inset:0 36% auto; height:16%; clip-path:polygon(0 30%,28% 48%,50% 0,72% 48%,100% 30%,85% 100%,15% 100%);
+      background:linear-gradient(110deg,#c87916,#fff5a3 35%,#ecad23 50%,#ffdb62 72%,#a75a10);
+    }
+    .throne-back {
+      inset:9% 7% 27%; border:5px solid #d48c1c; border-radius:48% 48% 28% 28% / 29% 29% 65% 65%;
+      background:radial-gradient(ellipse at 36% 24%,#dc3545,#ad1028 56%,#78061a);
+      box-shadow:0 0 0 2px #ffe08a,inset 0 0 0 2px #eeaf37,inset 0 -8px 14px #57081777;
+    }
+    .throne-back::after {
+      content:''; position:absolute; inset:31% 12% 12%; border-radius:40%; opacity:.32;
+      background:repeating-linear-gradient(45deg,transparent 0 17px,#f66a6b 18px,transparent 19px),
+        repeating-linear-gradient(-45deg,transparent 0 17px,#f66a6b 18px,transparent 19px);
+    }
+    .throne-foot {
+      bottom:0; width:17%; height:24%; border:2px solid #cd821b; border-radius:30% 25% 50% 50%;
+      background:linear-gradient(100deg,#a75a11,#ffde68 44%,#e7a430 59%,#a85e13);
+    }
+    .throne-foot-left { left:14%; transform:rotate(14deg); }
+    .throne-foot-right { right:14%; transform:rotate(-14deg); }
+    .throne-cushion {
+      inset:64% 12% 23%; border:2px solid #85061a; border-bottom:6px solid #dfa128;
+      border-radius:49% 49% 35% 35%; background:radial-gradient(ellipse at 43% 34%,#ed4453,#b30c28 67%,#890517);
+      box-shadow:0 3px 0 #925118,inset 0 -3px 0 #af1b2b;
+    }
+    .throne-arm {
+      top:56%; width:24%; height:22%; border:2px solid #d89824; border-radius:50% 50% 35% 35%;
+      background:radial-gradient(circle at 50% 33%,#d58b15 0 15%,#ffe580 16% 24%,#f2bd3d 25% 42%,#ffe68b 43%,#b77718 85%);
+    }
+    .throne-arm-left { left:1%; transform:rotate(-12deg); }
+    .throne-arm-right { right:1%; transform:rotate(12deg); }
+    .throne-title {
+      inset:15.5% 11% auto; color:#fff2b3; text-align:center; overflow-wrap:anywhere;
+      font:700 12px/1 Georgia,serif; text-shadow:0 1px 2px #4a0206;
+    }
+    .cat-seat-preview .throne-art { bottom:4%; width:min(80%, 106px); height:92%; }
+    .cat-seat-preview .throne-title { display:none; }
   </style>
 </head>
 <body>
@@ -375,6 +420,16 @@
           <span class="tree-toy tree-toy-left"><span class="tree-ball"></span></span><span class="tree-toy tree-toy-right"><span class="tree-ball"></span></span>
         </div>
         <div class="sofa-art" aria-hidden="true"><span class="sofa-leg sofa-leg-left"></span><span class="sofa-leg sofa-leg-right"></span><span class="sofa-back"></span><span class="sofa-front"></span><span class="sofa-seat"></span><span class="sofa-arm sofa-arm-left"></span><span class="sofa-arm sofa-arm-right"></span><span class="sofa-pillow sofa-pillow-left"></span><span class="sofa-pillow sofa-pillow-right"></span></div>
+        <div class="throne-art">
+          <span class="throne-crown" aria-hidden="true"></span>
+          <span class="throne-back" aria-hidden="true"></span>
+          <span class="throne-foot throne-foot-left" aria-hidden="true"></span>
+          <span class="throne-foot throne-foot-right" aria-hidden="true"></span>
+          <span class="throne-cushion" aria-hidden="true"></span>
+          <span class="throne-arm throne-arm-left" aria-hidden="true"></span>
+          <span class="throne-arm throne-arm-right" aria-hidden="true"></span>
+          <span class="throne-title">Grogy's Throne</span>
+        </div>
         <button id="cat-pet" type="button" aria-label="Pet Grogy" hidden></button>
         <div class="cat-hearts" aria-hidden="true"></div>
       </div>
@@ -413,8 +468,8 @@
     </dialog>
   </main>
   <script type="module">
-    import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=cozy-sofa1';
-    import { cozySeatPrices, getCozySeats, orbiesKey, selectCozySeat } from './orbies-wallet.js?v=cozy-seat13';
+    import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
+    import { cozySeatPrices, getCozySeats, orbiesKey, selectCozySeat } from './orbies-wallet.js?v=luxurious-sofa1';
     import { catMarkup, catHungerFor, hungerAfterMeal, mealHunger, playCatMeow, watchCatHunger } from './grogy-cat.js?v=hungry-meow1';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
@@ -458,6 +513,7 @@
     const nameInput = document.querySelector('#cat-name');
     const nameCount = document.querySelector('#cat-name-help');
     const nameTitle = document.querySelector('#cat-name-title');
+    const throneTitle = document.querySelector('.cat-portrait .throne-title');
     const pet = document.querySelector('#cat-pet');
     const hearts = document.querySelector('.cat-hearts');
     let totalXP = 0;
@@ -581,6 +637,7 @@
       const name = nameTitle.textContent.replace(/ the Cat$/, '');
       feed.textContent = saving ? 'Feeding…' : 'Feed ' + name;
       pet.setAttribute('aria-label', 'Pet ' + name);
+      throneTitle.textContent = name + "'s Throne";
     }
 
     nameInput.addEventListener('input', updateNameCount);
@@ -754,7 +811,8 @@
       { id: 'covered-cat-cave', name: 'Covered Cat Cave', art: '.covered-cat-cave-art' },
       { id: 'plush-donut-bed', name: 'Plush Donut Bed', art: '.plush-donut-bed-art' },
       { id: 'multi-tier-cat-tree-condo', name: 'Multi-Tier Cat Tree Condo', art: '.cat-tree-art' },
-      { id: 'sofa', name: 'Sofa', art: '.sofa-art' }
+      { id: 'sofa', name: 'Sofa', art: '.sofa-art' },
+      { id: 'luxurious-sofa', name: 'Luxurious Sofa', art: '.throne-art' }
     ];
     const priceLabel = id => cozySeatPrices[id] + ' Orbies';
     let seatPending = false;
