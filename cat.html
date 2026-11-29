@@ -171,10 +171,16 @@
     .cat-care-card h3 { margin:0; overflow-wrap:anywhere; font-size:clamp(13px, 2.2vw, 18px); color:var(--cat-text); }
     .cat-care-card button { width:100%; padding-inline:3px; font-size:clamp(12px, 2vw, 16px); }
     .cat-seat-indicator { min-height:1.3em; color:var(--cat-accent); font-size:13px; }
-    #cat-seat-dialog { max-width:min(420px, calc(100% - 32px)); margin:auto; padding:22px; border:3px solid var(--cat-accent); border-radius:14px; background:var(--cat-surface); color:var(--cat-text); }
-    #cat-seat-dialog::backdrop { background:#000b; }
+    :is(#cat-seat-dialog, #cat-food-dialog) { max-width:min(420px, calc(100% - 32px)); margin:auto; padding:22px; border:3px solid var(--cat-accent); border-radius:14px; background:var(--cat-surface); color:var(--cat-text); }
+    :is(#cat-seat-dialog, #cat-food-dialog)::backdrop { background:#000b; }
     #cat-seat-question { margin:0 0 15px; }
-    #cat-seat-dialog form { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+    #cat-food-dialog h2 { margin:0 0 12px; }
+    #cat-food-dialog form { display:grid; gap:10px; }
+    #cat-food-dialog label { display:flex; align-items:center; gap:12px; font-weight:700; }
+    #cat-food-quantity { box-sizing:border-box; width:6em; min-height:44px; padding:6px 8px; border:1px solid var(--cat-accent); border-radius:6px; background:var(--cat-surface); color:var(--cat-text); font:inherit; }
+    #cat-food-dialog p { margin:0; }
+    .cat-food-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+    :is(#cat-seat-dialog, #cat-food-dialog) form { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
     .cat-portrait { --pet-seat-bottom:55px; }
     .cat-portrait[data-equipped-seat="wooden-stool"] { --pet-seat-bottom:112px; min-height:246px; }
     .cat-portrait[data-equipped-seat="wooden-stool"] .cat-box-layer { display:none; }
@@ -513,6 +519,19 @@
         <button type="submit" value="purchase">Purchase</button>
       </form>
     </dialog>
+    <dialog id="cat-food-dialog" aria-labelledby="cat-food-title">
+      <h2 id="cat-food-title"></h2>
+      <form method="dialog">
+        <label>Quantity <input id="cat-food-quantity" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="cat-food-limit"></label>
+        <output id="cat-food-totals" for="cat-food-quantity"></output>
+        <p id="cat-food-limit" role="status"></p>
+        <p id="cat-food-error" role="status"></p>
+        <div class="cat-food-actions">
+          <button type="button" id="cat-food-cancel">Cancel</button>
+          <button type="submit" id="cat-food-buy">Purchase</button>
+        </div>
+      </form>
+    </dialog>
   </main>
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
@@ -545,7 +564,9 @@
       'Affectionate', 'Buddy Buddy :)', 'Best Friends :D', 'Inseparable'];
     const requirements = tiers.slice(0, -1).map((_, index) => Math.ceil(100 * 2.5 ** index));
     const maxXP = requirements.reduce((total, cost) => total + cost, 0);
-    const sardines = { name: 'Sardines', price: 1, xp: 3, hunger: 2 };
+    const foodCatalog = [
+      { name: 'Sardines', image: './cat-sardines.png', price: 1, xp: 3, hunger: 2 }
+    ];
     const xpKey = 'fivey_cat_attachment_xp';
     // Add image URLs here by tier number as artwork becomes available.
     const tierArtwork = {};
@@ -927,20 +948,31 @@
     });
 
     const foodStatus = document.querySelector('#cat-food-status');
-    const foodPrice = sardines.price + ' Orbie';
-    const { card: foodCard, preview: foodPreview, button: foodButton } = createCareCard(sardines.name, () => {
-      if (foodButton.disabled || purchaseDialog.open) return;
-      foodStatus.textContent = '';
-      confirmPurchase(sardines.name, foodPrice, buySardines);
+    const foodShop = document.querySelector('#cat-food-grid');
+    const foodDialog = document.querySelector('#cat-food-dialog');
+    const foodForm = foodDialog.querySelector('form');
+    const foodQuantity = document.querySelector('#cat-food-quantity');
+    const foodTotalsDisplay = document.querySelector('#cat-food-totals');
+    const foodLimit = document.querySelector('#cat-food-limit');
+    const foodError = document.querySelector('#cat-food-error');
+    const foodCancel = document.querySelector('#cat-food-cancel');
+    const foodBuy = document.querySelector('#cat-food-buy');
+    let foodOrder;
+    let openingFood = false;
+    let buyingFood = false;
+    const foodPrice = cost => format.format(cost) + (cost === 1 ? ' Orbie' : ' Orbies');
+    const foodCards = foodCatalog.map(food => {
+      const { card, preview, button } = createCareCard(food.name, () => openFoodOrder(food));
+      const image = document.createElement('img');
+      image.src = food.image;
+      image.alt = '';
+      preview.append(image);
+      button.textContent = foodPrice(food.price);
+      button.setAttribute('aria-label', 'Choose quantity for ' + food.name + ', ' + foodPrice(food.price) + ' each');
+      button.disabled = true;
+      foodShop.append(card);
+      return button;
     });
-    const foodImage = document.createElement('img');
-    foodImage.src = './cat-sardines.jpg';
-    foodImage.alt = '';
-    foodPreview.append(foodImage);
-    foodButton.textContent = foodPrice;
-    foodButton.setAttribute('aria-label', 'Purchase ' + sardines.name + ' for ' + foodPrice);
-    foodButton.disabled = true;
-    document.querySelector('#cat-food-grid').append(foodCard);
 
     function paintSeats() {
       let seats = { owned: [], equipped: 'cardbox' };
@@ -1026,39 +1058,105 @@
       return data.user;
     }
 
-    async function buySardines() {
-      foodButton.disabled = true;
+    function foodMaximum(food, hungerLevel) {
+      return Math.ceil((100 - hungerLevel) / food.hunger);
+    }
+
+    function foodTotals(food, quantity, hungerLevel, xp) {
+      return {
+        cost: quantity * food.price,
+        xp: Math.min(maxXP - xp, quantity * food.xp),
+        hunger: Math.min(100 - hungerLevel, quantity * food.hunger)
+      };
+    }
+
+    function renderFoodOrder() {
+      const { food, hungerLevel, xp } = foodOrder;
+      const maximum = foodMaximum(food, hungerLevel);
+      foodQuantity.max = String(maximum);
+      if (maximum === 0) foodQuantity.value = '';
+      else if (foodQuantity.valueAsNumber > maximum) foodQuantity.value = String(maximum);
+      const quantity = foodQuantity.valueAsNumber;
+      const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= maximum;
+      const totals = foodTotals(food, valid ? quantity : 0, hungerLevel, xp);
+      foodTotalsDisplay.textContent = foodPrice(totals.cost) + ' · +' + totals.xp + ' EXP · +' + totals.hunger + '% hunger';
+      foodLimit.textContent = maximum === 0
+        ? 'Maximum quantity reached. Your cat is already full.'
+        : quantity === maximum ? 'Maximum quantity reached.' : '';
+      foodQuantity.disabled = maximum === 0 || buyingFood;
+      foodCancel.disabled = buyingFood;
+      foodBuy.disabled = !valid || buyingFood;
+    }
+
+    async function openFoodOrder(food) {
+      if (!auth || !analyticsAccount || foodDialog.open || openingFood) return;
+      openingFood = true;
+      foodStatus.textContent = '';
       try {
-        let reward;
-        const purchased = await purchaseConsumable(analyticsAccount, sardines.price, async () => {
-          const user = await currentUser();
-          const now = Date.now();
-          const level = catHungerFor(user, now);
-          const previousXP = savedXP(user);
-          const nextXP = Math.min(maxXP, previousXP + sardines.xp);
-          const hungerUpdate = level < 100 ? hungerAfterMeal(level, now, sardines.hunger) : {};
-          const { data, error } = await auth.updateUser({ data: { [xpKey]: nextXP, ...hungerUpdate } });
-          if (error || !data?.user) throw error || new Error('Missing updated account');
-          reward = {
-            user: data.user,
-            xp: savedXP(data.user) - previousXP,
-            hunger: Math.min(sardines.hunger, 100 - level)
-          };
-        });
-        if (purchased) {
-          totalXP = savedXP(reward.user);
-          hunger.setUser(reward.user);
-          paint();
-          foodStatus.textContent = 'Fed ' + sardines.name + '. +' + reward.xp + ' EXP and +' + reward.hunger + '% hunger.';
-        } else {
-          foodStatus.textContent = 'You need ' + foodPrice + ' to buy ' + sardines.name + '.';
-        }
+        const user = await currentUser();
+        foodOrder = { food, hungerLevel: catHungerFor(user), xp: savedXP(user) };
+        document.querySelector('#cat-food-title').textContent = 'Buy ' + food.name;
+        foodQuantity.value = '1';
+        foodError.textContent = '';
+        renderFoodOrder();
+        foodDialog.showModal();
+        if (!foodQuantity.disabled) foodQuantity.focus();
       } catch {
-        foodStatus.textContent = 'Could not buy ' + sardines.name + '. Please try again.';
+        foodStatus.textContent = 'Could not load your cat’s hunger. Please try again.';
       } finally {
-        foodButton.disabled = false;
+        openingFood = false;
       }
     }
+
+    foodQuantity.addEventListener('input', () => {
+      foodError.textContent = '';
+      renderFoodOrder();
+    });
+    foodCancel.addEventListener('click', () => foodDialog.close());
+    foodDialog.addEventListener('cancel', event => {
+      if (buyingFood) event.preventDefault();
+    });
+    foodForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (foodBuy.disabled) return;
+      const { food } = foodOrder;
+      const quantity = foodQuantity.valueAsNumber;
+      const cost = quantity * food.price;
+      buyingFood = true;
+      foodError.textContent = '';
+      renderFoodOrder();
+      let reward;
+      const limitChanged = new Error('Food quantity exceeds current hunger');
+      try {
+        const purchased = await purchaseConsumable(analyticsAccount, cost, async () => {
+          const user = await currentUser();
+          const now = Date.now();
+          const hungerLevel = catHungerFor(user, now);
+          const xp = savedXP(user);
+          foodOrder = { food, hungerLevel, xp };
+          if (quantity > foodMaximum(food, hungerLevel)) throw limitChanged;
+          const totals = foodTotals(food, quantity, hungerLevel, xp);
+          const update = hungerAfterMeal(hungerLevel, now, totals.hunger);
+          const { data, error } = await auth.updateUser({ data: { [xpKey]: xp + totals.xp, ...update } });
+          if (error || !data?.user) throw error || new Error('Missing updated account');
+          reward = { user: data.user, xp: savedXP(data.user) - xp, hunger: totals.hunger };
+        });
+        if (!purchased) {
+          foodError.textContent = 'You need ' + foodPrice(cost) + ' to buy this quantity.';
+          return;
+        }
+        totalXP = savedXP(reward.user);
+        hunger.setUser(reward.user);
+        paint();
+        foodDialog.close();
+        foodStatus.textContent = 'Fed ' + quantity + ' × ' + food.name + '. +' + reward.xp + ' EXP and +' + reward.hunger + '% hunger.';
+      } catch (error) {
+        if (error !== limitChanged) foodError.textContent = 'Could not complete the purchase. Please try again.';
+      } finally {
+        buyingFood = false;
+        if (foodDialog.open) renderFoodOrder();
+      }
+    });
 
     if (auth) {
       try {
@@ -1068,7 +1166,7 @@
       } catch {
         attachmentStatus.textContent = 'Could not load attachment progress.';
       }
-      foodButton.disabled = !analyticsAccount;
+      for (const button of foodCards) button.disabled = !analyticsAccount;
     }
     paint();
   </script>
