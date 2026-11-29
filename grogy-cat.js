@@ -99,8 +99,8 @@ export function catHungerFor(user, now = Date.now()) {
   return Math.max(0, record.level - Math.floor(Math.max(0, now - record.at) / hungerInterval));
 }
 
-export function hungerAfterMeal(level, now = Date.now()) {
-  return { [hungerKey]: { level: Math.min(100, level + mealHunger), at: now } };
+export function hungerAfterMeal(level, now = Date.now(), amount = mealHunger) {
+  return { [hungerKey]: { level: Math.min(100, level + amount), at: now } };
 }
 
 export function hungerMood(level) {
