@@ -11,12 +11,16 @@ let recoverySession = false;
 let passwordSaved = false;
 
 const currentUrl = new URL(location.href);
-const recoveryLink = currentUrl.searchParams.get('flow') === 'reset-password';
+const flow = currentUrl.searchParams.get('flow');
+const recoveryLink = flow === 'reset-password' || flow === 'reset-password-v2';
+const expiredCallback = new URLSearchParams(currentUrl.hash.slice(1)).get('error_code') === 'otp_expired';
+const invalidResetLink = 'This password reset link is invalid or has expired. Select Forgot Password? to request a new one.';
 const recoveryToken = recoveryLink ? currentUrl.searchParams.get('token_hash') : null;
 const resetComplete = currentUrl.searchParams.get('password-reset') === 'success';
-if (recoveryToken || resetComplete) {
+if (recoveryToken || resetComplete || expiredCallback) {
   currentUrl.searchParams.delete('token_hash');
   currentUrl.searchParams.delete('password-reset');
+  if (expiredCallback) currentUrl.hash = '';
   history.replaceState(null, '', currentUrl.href);
 }
 
@@ -58,10 +62,20 @@ async function sendCode() {
 }
 
 bind('reset-password', async values => {
-  if (!recoverySession) throw new Error('Request a new password reset link to continue.');
   if (!passwordSaved) {
     const password = values.get('password');
     if (password !== values.get('confirm')) throw new Error('Your passwords must match.');
+    if (!recoverySession) {
+      if (!recoveryToken) throw new Error(invalidResetLink);
+      // Email previews can load this page. Redeem the one-time token only on form submission.
+      const { data, error } = await auth.verifyOtp({ token_hash: recoveryToken, type: 'recovery' });
+      if (!data?.session || error) {
+        if (error?.status === 429 || error?.name === 'AuthRetryableFetchError') throw error;
+        show('recover-email');
+        throw new Error('This password reset link is invalid or has expired. Enter your email to request a new one.');
+      }
+      recoverySession = true;
+    }
     checked(await auth.updateUser({ password }));
     passwordSaved = true;
   }
@@ -77,26 +91,20 @@ try {
   if (!auth) {
     status.textContent = 'Fivey sign-in is being set up.';
   } else {
-    let recoveryError = '';
-    if (recoveryLink) {
-      const verified = recoveryToken ? await auth.verifyOtp({ token_hash: recoveryToken, type: 'recovery' }) : null;
-      recoverySession = Boolean(verified?.data?.session && !verified.error);
-      if (!recoverySession) recoveryError = 'This password reset link is invalid or has expired. Select Forgot Password? to request a new one.';
-    }
-
     const { data: { subscription } } = auth.onAuthStateChange(event => {
       if (event !== 'PASSWORD_RECOVERY' || !forms.some(form => form.dataset.stage === 'reset-password')) return;
       recoverySession = true;
       status.textContent = '';
       show('reset-password');
     });
-    const user = recoveryLink ? null : (await auth.getUser()).data.user;
+    const user = recoveryLink || expiredCallback ? null : (await auth.getUser()).data.user;
     if (completed(user) && !recoverySession && !resetComplete) {
       subscription.unsubscribe();
       continueToSite();
     } else {
-      status.textContent = recoveryError || (resetComplete ? 'Your password was updated. Log in with your new password.' : '');
-      show(recoverySession ? 'reset-password' : !resetComplete && user?.email_confirmed_at ? 'password' : 'login');
+      status.textContent = resetComplete ? 'Your password was updated. Log in with your new password.' : '';
+      show(recoverySession || recoveryToken ? 'reset-password' : !resetComplete && user?.email_confirmed_at ? 'password' : 'login');
+      if ((recoveryLink && !recoveryToken) || expiredCallback) status.textContent = invalidResetLink;
       const forgotPassword = document.querySelector('#forgot-password');
       if (forgotPassword) {
         const loginEmail = document.querySelector('[data-stage="login"] input[name="email"]');
