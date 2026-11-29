@@ -21,11 +21,36 @@ function updateWallet(account, change) {
   const update = () => {
     const wallet = readWallet(account);
     const result = change(wallet);
-    localStorage.setItem(key, JSON.stringify(wallet));
-    window.dispatchEvent(new Event('fivey:orbies-updated'));
+    saveWallet(key, wallet);
     return result;
   };
   return navigator.locks ? navigator.locks.request(key, update) : update();
+}
+
+function saveWallet(key, wallet) {
+  localStorage.setItem(key, JSON.stringify(wallet));
+  window.dispatchEvent(new Event('fivey:orbies-updated'));
+}
+
+export async function purchaseConsumable(account, amount, fulfill) {
+  if (!account || !Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid Orbies payment');
+  const key = orbiesKey(account);
+  const purchase = async () => {
+    const wallet = readWallet(account);
+    if (wallet.balance < amount) return false;
+    wallet.balance -= amount;
+    saveWallet(key, wallet);
+    try {
+      await fulfill();
+      return true;
+    } catch (error) {
+      const currentWallet = readWallet(account);
+      currentWallet.balance += amount;
+      saveWallet(key, currentWallet);
+      throw error;
+    }
+  };
+  return navigator.locks ? navigator.locks.request(key, purchase) : purchase();
 }
 
 export function spendOrbies(account, amount) {
