@@ -7,6 +7,18 @@ const modes = document.querySelector('#auth-modes');
 let auth;
 let email = '';
 let busy = false;
+let recoverySession = false;
+let passwordSaved = false;
+
+const currentUrl = new URL(location.href);
+const recoveryLink = currentUrl.searchParams.get('flow') === 'reset-password';
+const recoveryToken = recoveryLink ? currentUrl.searchParams.get('token_hash') : null;
+const resetComplete = currentUrl.searchParams.get('password-reset') === 'success';
+if (recoveryToken || resetComplete) {
+  currentUrl.searchParams.delete('token_hash');
+  currentUrl.searchParams.delete('password-reset');
+  history.replaceState(null, '', currentUrl.href);
+}
 
 function show(stage) {
   for (const form of forms) form.hidden = form.dataset.stage !== stage;
@@ -45,25 +57,46 @@ async function sendCode() {
   status.textContent = 'If a code can be sent to this email, it will arrive shortly. Check your inbox and spam folder.';
 }
 
+bind('reset-password', async values => {
+  if (!recoverySession) throw new Error('Request a new password reset link to continue.');
+  if (!passwordSaved) {
+    const password = values.get('password');
+    if (password !== values.get('confirm')) throw new Error('Your passwords must match.');
+    checked(await auth.updateUser({ password }));
+    passwordSaved = true;
+  }
+  const result = await auth.signOut({ scope: 'local' });
+  if (result.error) throw new Error('Your password was saved. Click Save new password again to return to log in.');
+  const destination = new URL(login.href);
+  destination.searchParams.set('password-reset', 'success');
+  location.replace(destination.href);
+});
+
 try {
   auth = await connect();
   if (!auth) {
     status.textContent = 'Fivey sign-in is being set up.';
   } else {
-    let recoverySession = false;
+    let recoveryError = '';
+    if (recoveryLink) {
+      const verified = recoveryToken ? await auth.verifyOtp({ token_hash: recoveryToken, type: 'recovery' }) : null;
+      recoverySession = Boolean(verified?.data?.session && !verified.error);
+      if (!recoverySession) recoveryError = 'This password reset link is invalid or has expired. Select Forgot Password? to request a new one.';
+    }
+
     const { data: { subscription } } = auth.onAuthStateChange(event => {
       if (event !== 'PASSWORD_RECOVERY' || !forms.some(form => form.dataset.stage === 'reset-password')) return;
       recoverySession = true;
       status.textContent = '';
       show('reset-password');
     });
-    const { data } = await auth.getUser();
-    if (completed(data.user) && !recoverySession) {
+    const user = recoveryLink ? null : (await auth.getUser()).data.user;
+    if (completed(user) && !recoverySession && !resetComplete) {
       subscription.unsubscribe();
       continueToSite();
     } else {
-      status.textContent = '';
-      show(recoverySession ? 'reset-password' : data.user?.email_confirmed_at ? 'password' : 'login');
+      status.textContent = recoveryError || (resetComplete ? 'Your password was updated. Log in with your new password.' : '');
+      show(recoverySession ? 'reset-password' : !resetComplete && user?.email_confirmed_at ? 'password' : 'login');
       const forgotPassword = document.querySelector('#forgot-password');
       if (forgotPassword) {
         const loginEmail = document.querySelector('[data-stage="login"] input[name="email"]');
@@ -81,15 +114,7 @@ try {
         });
         bind('recover-email', async values => {
           checked(await auth.resetPasswordForEmail(values.get('email').trim(), { redirectTo: login.href }));
-          status.textContent = 'If a Fivey account uses that email, a reset link will arrive shortly. Open it in this same browser tab.';
-        });
-        bind('reset-password', async values => {
-          if (!recoverySession) throw new Error('Request a new password reset link to continue.');
-          const password = values.get('password');
-          if (password !== values.get('confirm')) throw new Error('Your passwords must match.');
-          checked(await auth.updateUser({ password }));
-          recoverySession = false;
-          continueToSite();
+          status.textContent = 'If a Fivey account uses that email, a reset link will arrive shortly. Open it to choose a new password.';
         });
       }
       document.querySelector('#show-signup').addEventListener('click', () => show('email'));
