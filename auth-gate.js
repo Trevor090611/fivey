@@ -7,6 +7,7 @@ import { syncAccountData } from './account-data.js?v=15';
 function decorateOrbieButtons() {
   const style = document.createElement('style');
   style.textContent = '.fivey-button-coin{display:inline-block;width:1.5em;height:1.5em;max-width:none;object-fit:contain;flex:none;margin-inline-start:.38em;vertical-align:-.32em;pointer-events:none}' +
+    'html:is(.fivey-auth-pending,.fivey-grogy-onboarding) .fivey-chat{display:none!important}' +
     'body:has(.progress-quiz:not([hidden])):not(:has(.progress-quiz .progress-summary:not([hidden]))) .fivey-chat{display:none!important}';
   document.head.append(style);
 
@@ -542,14 +543,8 @@ function showCatIntroduction(onFinish) {
     }
     .fivey-cat-introduction::backdrop { background: rgb(0 0 0 / 70%); }
     .fivey-cat-introduction-label {
-      position: absolute; bottom: calc(100% + 16px); inset-inline: 0;
       padding: 16px; border: 2px solid #5eeaff; border-radius: 16px;
       background: #080e17; text-align: center;
-    }
-    .fivey-cat-introduction-label::after {
-      content: ''; position: absolute; bottom: -8px; left: calc(50% - 7px);
-      width: 12px; height: 12px; background: #080e17; transform: rotate(45deg);
-      border-right: 2px solid #5eeaff; border-bottom: 2px solid #5eeaff;
     }
     .fivey-cat-introduction-label p { margin: 0 0 12px; }
     .fivey-cat-introduction-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -561,12 +556,6 @@ function showCatIntroduction(onFinish) {
     .fivey-cat-introduction-actions button[hidden] { display: none; }
     .fivey-cat-introduction-actions button:hover { background: #5eeaff; color: #080e17; }
     .fivey-cat-introduction-actions button:focus-visible { outline: 2px solid #f8faff; outline-offset: 2px; }
-    .fivey-cat-introduction-pose { position: relative; width: clamp(96px, 20vw, 142px); aspect-ratio: 600 / 641; margin: auto; }
-    .fivey-cat-introduction-pose img { position: absolute; inset: 0; width: 100%; height: 100%; }
-    @media (max-height: 480px), (max-width: 380px) {
-      .fivey-cat-introduction { overflow: auto; }
-      .fivey-cat-introduction-label { position: relative; bottom: auto; margin: 4px 4px 16px; }
-    }
     @media (prefers-reduced-motion: no-preference) {
       .fivey-cat-introduction[open] { animation: fivey-cat-introduction-pop 220ms ease-out both; }
       @keyframes fivey-cat-introduction-pop {
@@ -590,16 +579,6 @@ function showCatIntroduction(onFinish) {
   actions.append(previous, next);
   label.append(message, actions);
 
-  const cat = document.createElement('div');
-  cat.className = 'fivey-cat-introduction-pose';
-  cat.setAttribute('aria-hidden', 'true');
-  for (const part of ['tail', 'body', 'head']) {
-    const layer = document.createElement('img');
-    layer.src = new URL('./grogy/cat-' + part + '.png', import.meta.url).href;
-    layer.alt = '';
-    layer.draggable = false;
-    cat.append(layer);
-  }
   const meow = new Audio(new URL('./grogy/meow-1.mp3', import.meta.url).href);
   meow.preload = 'auto';
   let step = 0;
@@ -627,7 +606,7 @@ function showCatIntroduction(onFinish) {
     render();
   });
   render();
-  dialog.append(label, cat);
+  dialog.append(label);
   document.head.append(styles);
   document.body.append(dialog);
   dialog.showModal();
@@ -643,11 +622,13 @@ function showWelcomeDialog(user) {
   let state;
   try { state = localStorage.getItem(seenKey); } catch { /* Continue without persistence. */ }
   if (state === '1') return;
+  document.documentElement.classList.add('fivey-grogy-onboarding');
 
   let continueAfterIntroduction = () => {};
   const introduceCat = () => showCatIntroduction(() => {
     saveState('1');
     continueAfterIntroduction();
+    document.documentElement.classList.remove('fivey-grogy-onboarding');
   });
   if (state === pending) {
     introduceCat();
@@ -817,10 +798,10 @@ try {
       addSignOutConfirmation(auth, signOut);
       const nav = document.querySelector('header nav');
       if (nav) await appendAccountNavigation(nav, signOut, data.user, client);
-      document.documentElement.classList.remove('fivey-auth-pending');
       showCatName(data.user);
       setupCatNameForm(auth, data.user);
       showWelcomeDialog(data.user);
+      document.documentElement.classList.remove('fivey-auth-pending');
       auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') location.replace(login.href);
         if (event === 'USER_UPDATED' && session?.user) showCatName(session.user);
