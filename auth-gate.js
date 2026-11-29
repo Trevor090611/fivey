@@ -520,13 +520,138 @@ header nav .fivey-subjects li a:hover,header nav .fivey-subjects li a:focus-visi
   });
 }
 
+function showCatIntroduction(onFinish) {
+  const messages = [
+    'Hey there! I am Grogy, nice to meet you! :3',
+    'I am here to help you study for your AP Exams, and navigate the website!',
+    'I will be sitting around on your screen, and click me if you need any help! :3'
+  ];
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fivey-cat-introduction';
+  dialog.setAttribute('aria-label', 'Meet Grogy');
+  dialog.setAttribute('aria-describedby', 'fivey-cat-introduction-message');
+  dialog.setAttribute('closedby', 'none');
+  dialog.addEventListener('cancel', event => event.preventDefault());
+
+  const styles = document.createElement('style');
+  styles.textContent = `
+    .fivey-cat-introduction {
+      box-sizing: border-box; width: min(26rem, calc(100% - 28px));
+      padding: 0; border: 0; background: transparent; overflow: visible;
+      color: #effcff; font: 1rem/1.45 'DM Sans', system-ui, sans-serif;
+    }
+    .fivey-cat-introduction::backdrop { background: rgb(0 0 0 / 70%); }
+    .fivey-cat-introduction-label {
+      position: absolute; bottom: calc(100% + 16px); inset-inline: 0;
+      padding: 16px; border: 2px solid #5eeaff; border-radius: 16px;
+      background: #080e17; text-align: center;
+    }
+    .fivey-cat-introduction-label::after {
+      content: ''; position: absolute; bottom: -8px; left: calc(50% - 7px);
+      width: 12px; height: 12px; background: #080e17; transform: rotate(45deg);
+      border-right: 2px solid #5eeaff; border-bottom: 2px solid #5eeaff;
+    }
+    .fivey-cat-introduction-label p { margin: 0 0 12px; }
+    .fivey-cat-introduction-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .fivey-cat-introduction-actions button {
+      min-height: 44px; padding: 6px 16px; border: 2px solid #5eeaff;
+      border-radius: 8px; background: #121e2d; color: #effcff;
+      font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .fivey-cat-introduction-actions button[hidden] { display: none; }
+    .fivey-cat-introduction-actions button:hover { background: #5eeaff; color: #080e17; }
+    .fivey-cat-introduction-actions button:focus-visible { outline: 2px solid #f8faff; outline-offset: 2px; }
+    .fivey-cat-introduction-pose { position: relative; width: clamp(96px, 20vw, 142px); aspect-ratio: 600 / 641; margin: auto; }
+    .fivey-cat-introduction-pose img { position: absolute; inset: 0; width: 100%; height: 100%; }
+    @media (max-height: 480px), (max-width: 380px) {
+      .fivey-cat-introduction { overflow: auto; }
+      .fivey-cat-introduction-label { position: relative; bottom: auto; margin: 4px 4px 16px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .fivey-cat-introduction[open] { animation: fivey-cat-introduction-pop 220ms ease-out both; }
+      @keyframes fivey-cat-introduction-pop {
+        from { opacity: 0; transform: translateY(12px) scale(.96); }
+      }
+    }
+  `;
+
+  const label = document.createElement('div');
+  label.className = 'fivey-cat-introduction-label';
+  const message = document.createElement('p');
+  message.id = 'fivey-cat-introduction-message';
+  message.setAttribute('aria-live', 'polite');
+  const actions = document.createElement('div');
+  actions.className = 'fivey-cat-introduction-actions';
+  const previous = document.createElement('button');
+  previous.type = 'button';
+  previous.textContent = 'Previous';
+  const next = document.createElement('button');
+  next.type = 'button';
+  actions.append(previous, next);
+  label.append(message, actions);
+
+  const cat = document.createElement('div');
+  cat.className = 'fivey-cat-introduction-pose';
+  cat.setAttribute('aria-hidden', 'true');
+  for (const part of ['tail', 'body', 'head']) {
+    const layer = document.createElement('img');
+    layer.src = new URL('./grogy/cat-' + part + '.png', import.meta.url).href;
+    layer.alt = '';
+    layer.draggable = false;
+    cat.append(layer);
+  }
+  const meow = new Audio(new URL('./grogy/meow-1.mp3', import.meta.url).href);
+  meow.preload = 'auto';
+  let step = 0;
+  function render() {
+    message.textContent = messages[step];
+    previous.hidden = step === 0;
+    next.textContent = step === messages.length - 1 ? 'Got it!' : 'Next';
+  }
+  previous.addEventListener('click', () => {
+    step--;
+    render();
+    if (previous.hidden) next.focus();
+  });
+  next.addEventListener('click', () => {
+    if (step === messages.length - 1) {
+      dialog.close();
+      dialog.remove();
+      styles.remove();
+      onFinish();
+      return;
+    }
+    meow.currentTime = 0;
+    meow.play().catch(() => {});
+    step++;
+    render();
+  });
+  render();
+  dialog.append(label, cat);
+  document.head.append(styles);
+  document.body.append(dialog);
+  dialog.showModal();
+  next.focus();
+}
+
 function showWelcomeDialog(user) {
   const seenKey = 'fivey-welcome-seen-v1:' + user.id;
-  try {
-    if (localStorage.getItem(seenKey) === '1') return;
-    localStorage.setItem(seenKey, '1');
-  } catch {
-    // The dialog can still be shown for this visit if storage is unavailable.
+  const pending = 'grogy-introduction-pending';
+  const saveState = value => {
+    try { localStorage.setItem(seenKey, value); } catch { /* Continue without persistence. */ }
+  };
+  let state;
+  try { state = localStorage.getItem(seenKey); } catch { /* Continue without persistence. */ }
+  if (state === '1') return;
+
+  let continueAfterIntroduction = () => {};
+  const introduceCat = () => showCatIntroduction(() => {
+    saveState('1');
+    continueAfterIntroduction();
+  });
+  if (state === pending) {
+    introduceCat();
+    return;
   }
 
   const dialog = document.createElement('dialog');
@@ -559,17 +684,18 @@ function showWelcomeDialog(user) {
     const homePath = new URL('./', import.meta.url).pathname;
     const onHome = location.pathname === homePath || location.pathname === homePath + 'index.html';
     const section = onHome && document.getElementById('intro-title');
-    if (!section) return; // Other pages: follow the link to the homepage section.
     event.preventDefault();
+    continueAfterIntroduction = section ? () => {
+      const header = document.querySelector('body > header');
+      const offset = header ? header.getBoundingClientRect().height + 16 : 16;
+      const top = section.getBoundingClientRect().top + window.scrollY - offset;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+      history.replaceState(null, '', '#intro-title');
+      section.setAttribute('tabindex', '-1');
+      section.focus({ preventScroll: true });
+    } : () => location.assign(about.href);
     dialog.close();
-    const header = document.querySelector('body > header');
-    const offset = header ? header.getBoundingClientRect().height + 16 : 16;
-    const top = section.getBoundingClientRect().top + window.scrollY - offset;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
-    history.replaceState(null, '', '#intro-title');
-    section.setAttribute('tabindex', '-1');
-    section.focus({ preventScroll: true });
   });
   const plan = document.createElement('a');
   plan.className = 'practice-button fivey-welcome-button';
@@ -578,6 +704,22 @@ function showWelcomeDialog(user) {
   plan.href = planTarget.href;
   plan.setAttribute('role', 'button');
   plan.textContent = 'Plan My Study Now!!';
+
+  for (const link of [exit, plan]) {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      continueAfterIntroduction = () => {
+        if (link.href !== location.href) location.assign(link.href);
+      };
+      dialog.close();
+    });
+  }
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    styles.remove();
+    saveState(pending);
+    introduceCat();
+  }, { once: true });
 
   const styles = document.createElement('style');
   styles.textContent =
