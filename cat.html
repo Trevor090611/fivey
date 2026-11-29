@@ -82,6 +82,15 @@
     .cat-portrait .grogy-cat[data-petted] .cat-tail { animation: grogy-tail-wiggle 760ms ease-in-out; }
     .cat-portrait .pet-smile { visibility: hidden; }
     .cat-portrait .grogy-cat[data-petted] .pet-smile { visibility: visible; }
+    #cat-portrait[data-petted] .cat-lid { animation: none; transform: scaleY(1); }
+    #cat-portrait[data-petted] .cat-lash { animation: none; opacity: 1; }
+    @media (prefers-reduced-motion: no-preference) {
+      #cat-portrait[data-petted] .cat-head { animation: cat-pet-nod 820ms ease-in-out; }
+      @keyframes cat-pet-nod {
+        0%, 100% { translate: 0 0; rotate: 0deg; }
+        45% { translate: 0 2.5%; rotate: -5deg; }
+      }
+    }
     .cat-box-layer { position: absolute; left: var(--box-center); bottom: 8px; width: min(190px, 74%); height: 132px; translate: -50% 0; pointer-events: none; }
     .cat-box-layer span { position: absolute; inset: 0; }
     .cat-box-back { z-index: 0; }
