@@ -565,7 +565,8 @@
     const requirements = tiers.slice(0, -1).map((_, index) => Math.ceil(100 * 2.5 ** index));
     const maxXP = requirements.reduce((total, cost) => total + cost, 0);
     const foodCatalog = [
-      { name: 'Sardines', image: './cat-sardines.png', price: 1, xp: 3, hunger: 2 }
+      { name: 'Sardines', image: './cat-sardines.png', price: 1, xp: 3, hunger: 2 },
+      { name: 'Canned Tuna', image: './cat-canned-tuna.png', price: 3, xp: 6, hunger: 5 }
     ];
     const xpKey = 'fivey_cat_attachment_xp';
     // Add image URLs here by tier number as artwork becomes available.
