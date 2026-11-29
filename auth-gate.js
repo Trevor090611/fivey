@@ -7,7 +7,7 @@ import { syncAccountData } from './account-data.js?v=15';
 function decorateOrbieButtons() {
   const style = document.createElement('style');
   style.textContent = '.fivey-button-coin{display:inline-block;width:1.5em;height:1.5em;max-width:none;object-fit:contain;flex:none;margin-inline-start:.38em;vertical-align:-.32em;pointer-events:none}' +
-    'html:is(.fivey-auth-pending,.fivey-grogy-onboarding) .fivey-chat{display:none!important}' +
+    'html:is(.fivey-auth-pending,.fivey-grogy-onboarding) :is(.fivey-chat,#cat-portrait,#cat-pet){display:none!important}' +
     'body:has(.progress-quiz:not([hidden])):not(:has(.progress-quiz .progress-summary:not([hidden]))) .fivey-chat{display:none!important}';
   document.head.append(style);
 
@@ -627,8 +627,8 @@ function showWelcomeDialog(user) {
   let continueAfterIntroduction = () => {};
   const introduceCat = () => showCatIntroduction(() => {
     saveState('1');
-    continueAfterIntroduction();
     document.documentElement.classList.remove('fivey-grogy-onboarding');
+    continueAfterIntroduction();
   });
   if (state === pending) {
     introduceCat();
