@@ -160,13 +160,16 @@
     .cat-care [role="tabpanel"] { margin-top: 16px; color: var(--cat-muted); }
     .cat-care [role="tabpanel"] p { margin: 0; }
     @media (max-width: 480px) { .cat-care-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .cat-seat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:clamp(8px, 2vw, 18px); }
-    .cat-seat-card { display:grid; grid-template-rows:auto 1fr auto auto; justify-items:center; gap:6px; min-width:0; padding:clamp(6px, 2vw, 16px); border:1px solid var(--cat-line); border-radius:12px; text-align:center; }
-    .cat-seat-card[data-equipped="true"] { border-color:var(--cat-accent); }
-    .cat-seat-preview { position:relative; width:100%; aspect-ratio:5 / 4; min-height:70px; background:var(--cat-preview); border-radius:8px; overflow:hidden; --box-center:50%; }
+    .cat-care-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:clamp(8px, 2vw, 18px); }
+    .cat-care-card { display:grid; grid-template-rows:auto 1fr auto auto; justify-items:center; gap:6px; min-width:0; padding:clamp(6px, 2vw, 16px); border:1px solid var(--cat-line); border-radius:12px; text-align:center; }
+    .cat-care-card[data-equipped="true"] { border-color:var(--cat-accent); }
+    .cat-care-preview { position:relative; width:100%; aspect-ratio:5 / 4; min-height:70px; background:var(--cat-preview); border-radius:8px; overflow:hidden; --box-center:50%; }
+    .cat-care-preview img { display:block; width:100%; height:100%; object-fit:contain; }
+    .cat-care-empty { grid-column:1 / -1; }
+    .cat-care [role="status"]:not(:empty) { margin-top:10px; }
     .cat-seat-preview .cat-box-layer { width:85%; height:88%; bottom:4%; }
-    .cat-seat-card h3 { margin:0; overflow-wrap:anywhere; font-size:clamp(13px, 2.2vw, 18px); color:var(--cat-text); }
-    .cat-seat-card button { width:100%; padding-inline:3px; font-size:clamp(12px, 2vw, 16px); }
+    .cat-care-card h3 { margin:0; overflow-wrap:anywhere; font-size:clamp(13px, 2.2vw, 18px); color:var(--cat-text); }
+    .cat-care-card button { width:100%; padding-inline:3px; font-size:clamp(12px, 2vw, 16px); }
     .cat-seat-indicator { min-height:1.3em; color:var(--cat-accent); font-size:13px; }
     #cat-seat-dialog { max-width:min(420px, calc(100% - 32px)); margin:auto; padding:22px; border:3px solid var(--cat-accent); border-radius:14px; background:var(--cat-surface); color:var(--cat-text); }
     #cat-seat-dialog::backdrop { background:#000b; }
@@ -478,8 +481,7 @@
         <img id="cat-tier-art" alt="" hidden>
         <progress id="cat-xp-bar" max="100" value="0" aria-labelledby="cat-attachment-heading" aria-describedby="cat-xp-label"></progress>
         <p id="cat-xp-label">0 / 100 EXP to Wary</p>
-        <button class="practice-button" id="cat-feed" type="button" disabled>Feed Grogy</button>
-        <p id="cat-feed-status" role="status"></p>
+        <p id="cat-attachment-status" role="status"></p>
       </div>
     </section>
     <section class="cat-name-card cat-care" id="cat-care" aria-label="Cat care">
@@ -490,12 +492,19 @@
         <button type="button" role="tab" id="care-accessories-tab" aria-controls="care-accessories" aria-selected="false" tabindex="-1">Accessories</button>
       </div>
       <div role="tabpanel" id="care-seat" aria-labelledby="care-seat-tab" tabindex="0">
-        <div class="cat-seat-grid" id="cat-seat-grid"></div>
+        <div class="cat-care-grid" id="cat-seat-grid"></div>
         <p id="cat-seat-status" role="status"></p>
       </div>
-      <div role="tabpanel" id="care-food" aria-labelledby="care-food-tab" tabindex="0" hidden><p>A meal restores up to 25 percentage points. The hunger bar drops by 1 point every 3 minutes.</p></div>
-      <div role="tabpanel" id="care-toys" aria-labelledby="care-toys-tab" tabindex="0" hidden><p>Your cat has no toys yet.</p></div>
-      <div role="tabpanel" id="care-accessories" aria-labelledby="care-accessories-tab" tabindex="0" hidden><p>Your cat has no accessories yet.</p></div>
+      <div role="tabpanel" id="care-food" aria-labelledby="care-food-tab" tabindex="0" hidden>
+        <div class="cat-care-grid" id="cat-food-grid"></div>
+        <p id="cat-food-status" role="status"></p>
+      </div>
+      <div role="tabpanel" id="care-toys" aria-labelledby="care-toys-tab" tabindex="0" hidden>
+        <div class="cat-care-grid"><p class="cat-care-empty">Your cat has no toys yet.</p></div>
+      </div>
+      <div role="tabpanel" id="care-accessories" aria-labelledby="care-accessories-tab" tabindex="0" hidden>
+        <div class="cat-care-grid"><p class="cat-care-empty">Your cat has no accessories yet.</p></div>
+      </div>
     </section>
     <dialog id="cat-seat-dialog" aria-labelledby="cat-seat-question">
       <p id="cat-seat-question"></p>
@@ -507,8 +516,8 @@
   </main>
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
-    import { cozySeatPrices, getCozySeats, orbiesKey, selectCozySeat } from './orbies-wallet.js?v=luxurious-sofa1';
-    import { catMarkup, catHungerFor, hungerAfterMeal, mealHunger, playCatMeow, watchCatHunger } from './grogy-cat.js?v=hungry-meow1';
+    import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
+    import { catMarkup, catHungerFor, hungerAfterMeal, playCatMeow, watchCatHunger } from './grogy-cat.js?v=sardines1';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
     function selectCareTab(selected) {
@@ -536,7 +545,7 @@
       'Affectionate', 'Buddy Buddy :)', 'Best Friends :D', 'Inseparable'];
     const requirements = tiers.slice(0, -1).map((_, index) => Math.ceil(100 * 2.5 ** index));
     const maxXP = requirements.reduce((total, cost) => total + cost, 0);
-    const feedXP = 25;
+    const sardines = { name: 'Sardines', price: 1, xp: 3, hunger: 2 };
     const xpKey = 'fivey_cat_attachment_xp';
     // Add image URLs here by tier number as artwork becomes available.
     const tierArtwork = {};
@@ -546,8 +555,7 @@
     const artwork = document.querySelector('#cat-tier-art');
     const bar = document.querySelector('#cat-xp-bar');
     const xpLabel = document.querySelector('#cat-xp-label');
-    const feed = document.querySelector('#cat-feed');
-    const feedStatus = document.querySelector('#cat-feed-status');
+    const attachmentStatus = document.querySelector('#cat-attachment-status');
     const nameInput = document.querySelector('#cat-name');
     const nameCount = document.querySelector('#cat-name-help');
     const nameTitle = document.querySelector('#cat-name-title');
@@ -555,7 +563,6 @@
     const pet = document.querySelector('#cat-pet');
     const hearts = document.querySelector('.cat-hearts');
     let totalXP = 0;
-    let saving = false;
 
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const walkSpeed = 47; // Match the roaming cat's walking pace in pixels per second.
@@ -677,7 +684,6 @@
 
     function updateNameLabels() {
       const name = nameTitle.textContent.replace(/ the Cat$/, '');
-      feed.textContent = saving ? 'Feeding…' : 'Feed ' + name;
       pet.setAttribute('aria-label', 'Pet ' + name);
       throneTitle.textContent = name + "'s Throne";
     }
@@ -893,25 +899,48 @@
     ];
     const priceLabel = id => cozySeatPrices[id] + ' Orbies';
     let seatPending = false;
-    let purchaseItem;
-    const seatCards = seatCatalog.sort((a, b) => cozySeatPrices[a.id] - cozySeatPrices[b.id]).map(item => {
+    let confirmedPurchase;
+    function createCareCard(name, onChoose) {
       const card = document.createElement('article');
-      card.className = 'cat-seat-card';
+      card.className = 'cat-care-card';
       const preview = document.createElement('div');
-      preview.className = 'cat-seat-preview';
+      preview.className = 'cat-care-preview';
       preview.setAttribute('aria-hidden', 'true');
-      for (const layer of seatScene.querySelectorAll(item.art)) preview.append(layer.cloneNode(true));
-      const name = document.createElement('h3');
-      name.textContent = item.name;
+      const heading = document.createElement('h3');
+      heading.textContent = name;
       const button = document.createElement('button');
       button.type = 'button';
-      button.addEventListener('click', () => chooseSeat(item));
+      button.addEventListener('click', onChoose);
+      card.append(preview, heading, button);
+      return { card, preview, button };
+    }
+
+    const seatCards = seatCatalog.sort((a, b) => cozySeatPrices[a.id] - cozySeatPrices[b.id]).map(item => {
+      const { card, preview, button } = createCareCard(item.name, () => chooseSeat(item));
+      preview.classList.add('cat-seat-preview');
+      for (const layer of seatScene.querySelectorAll(item.art)) preview.append(layer.cloneNode(true));
       const indicator = document.createElement('span');
       indicator.className = 'cat-seat-indicator';
-      card.append(preview, name, button, indicator);
+      card.append(indicator);
       shop.append(card);
       return { item, card, button, indicator };
     });
+
+    const foodStatus = document.querySelector('#cat-food-status');
+    const foodPrice = sardines.price + ' Orbie';
+    const { card: foodCard, preview: foodPreview, button: foodButton } = createCareCard(sardines.name, () => {
+      if (foodButton.disabled || purchaseDialog.open) return;
+      foodStatus.textContent = '';
+      confirmPurchase(sardines.name, foodPrice, buySardines);
+    });
+    const foodImage = document.createElement('img');
+    foodImage.src = './cat-sardines.jpg';
+    foodImage.alt = '';
+    foodPreview.append(foodImage);
+    foodButton.textContent = foodPrice;
+    foodButton.setAttribute('aria-label', 'Purchase ' + sardines.name + ' for ' + foodPrice);
+    foodButton.disabled = true;
+    document.querySelector('#cat-food-grid').append(foodCard);
 
     function paintSeats() {
       let seats = { owned: [], equipped: 'cardbox' };
@@ -957,16 +986,20 @@
         applySeat(item, false);
         return;
       }
-      purchaseItem = item;
+      confirmPurchase(item.name, priceLabel(item.id), () => applySeat(item, true));
+    }
+
+    function confirmPurchase(name, price, onPurchase) {
+      confirmedPurchase = onPurchase;
       purchaseDialog.returnValue = '';
-      document.querySelector('#cat-seat-question').textContent = 'Are you sure you would like to purchase ' + item.name + ' for ' + priceLabel(item.id) + '?';
+      document.querySelector('#cat-seat-question').textContent = 'Are you sure you would like to purchase ' + name + ' for ' + price + '?';
       purchaseDialog.showModal();
     }
 
     purchaseDialog.addEventListener('close', () => {
-      const item = purchaseItem;
-      purchaseItem = undefined;
-      if (item && purchaseDialog.returnValue === 'purchase') applySeat(item, true);
+      const onPurchase = confirmedPurchase;
+      confirmedPurchase = undefined;
+      if (purchaseDialog.returnValue === 'purchase') onPurchase?.();
     });
     window.addEventListener('fivey:orbies-updated', paintSeats);
     window.addEventListener('storage', event => {
@@ -985,8 +1018,6 @@
       bar.max = target || 1;
       bar.value = target ? xp : 1;
       xpLabel.textContent = target ? format.format(xp) + ' / ' + format.format(target) + ' EXP to ' + tiers[index + 1] : 'Maximum attachment reached';
-      feed.disabled = !auth || saving;
-      updateNameLabels();
     }
 
     async function currentUser() {
@@ -995,27 +1026,38 @@
       return data.user;
     }
 
-    async function feedCat() {
-      const user = await currentUser();
-      hunger.setUser(user);
-      const level = catHungerFor(user);
-      if (level === 100) {
-        hunger.say('I am full :D');
-        feedStatus.textContent = 'I am full :D';
-        totalXP = savedXP(user);
-        return;
+    async function buySardines() {
+      foodButton.disabled = true;
+      try {
+        let reward;
+        const purchased = await purchaseConsumable(analyticsAccount, sardines.price, async () => {
+          const user = await currentUser();
+          const now = Date.now();
+          const level = catHungerFor(user, now);
+          const previousXP = savedXP(user);
+          const nextXP = Math.min(maxXP, previousXP + sardines.xp);
+          const hungerUpdate = level < 100 ? hungerAfterMeal(level, now, sardines.hunger) : {};
+          const { data, error } = await auth.updateUser({ data: { [xpKey]: nextXP, ...hungerUpdate } });
+          if (error || !data?.user) throw error || new Error('Missing updated account');
+          reward = {
+            user: data.user,
+            xp: savedXP(data.user) - previousXP,
+            hunger: Math.min(sardines.hunger, 100 - level)
+          };
+        });
+        if (purchased) {
+          totalXP = savedXP(reward.user);
+          hunger.setUser(reward.user);
+          paint();
+          foodStatus.textContent = 'Fed ' + sardines.name + '. +' + reward.xp + ' EXP and +' + reward.hunger + '% hunger.';
+        } else {
+          foodStatus.textContent = 'You need ' + foodPrice + ' to buy ' + sardines.name + '.';
+        }
+      } catch {
+        foodStatus.textContent = 'Could not buy ' + sardines.name + '. Please try again.';
+      } finally {
+        foodButton.disabled = false;
       }
-      const previousXP = savedXP(user);
-      const nextXP = Math.min(previousXP + feedXP, maxXP);
-      const { data, error } = await auth.updateUser({ data: { [xpKey]: nextXP, ...hungerAfterMeal(level) } });
-      if (error || !data?.user) throw error || new Error('Missing updated account');
-      hunger.setUser(data.user);
-      totalXP = savedXP(data.user);
-      const { index } = progress(totalXP);
-      const restored = Math.min(mealHunger, 100 - level);
-      const earned = totalXP - previousXP;
-      const meal = '+' + restored + ' hunger points' + (earned ? ' and +' + earned + ' EXP.' : '.');
-      feedStatus.textContent = index > progress(previousXP).index ? meal + ' Reached ' + tiers[index] + '!' : meal;
     }
 
     if (auth) {
@@ -1024,23 +1066,9 @@
         hunger.setUser(user);
         totalXP = savedXP(user);
       } catch {
-        feedStatus.textContent = 'Could not load attachment progress. Feeding will try again.';
+        attachmentStatus.textContent = 'Could not load attachment progress.';
       }
-      feed.addEventListener('click', async () => {
-        if (saving) return;
-        saving = true;
-        feedStatus.textContent = '';
-        paint();
-        try {
-          if (navigator.locks) await navigator.locks.request(xpKey, feedCat);
-          else await feedCat();
-        } catch {
-          feedStatus.textContent = 'Could not save the feeding. Please try again.';
-        } finally {
-          saving = false;
-          paint();
-        }
-      });
+      foodButton.disabled = !analyticsAccount;
     }
     paint();
   </script>
