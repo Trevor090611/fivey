@@ -45,7 +45,7 @@
       translate: -50% 0;
       pointer-events: none;
     }
-    .cat-portrait .grogy-cat[data-state="walking"][data-walk-direction="right"] { --facing: -1; }
+    .cat-portrait .grogy-cat:is([data-state="walking"], [data-state="running"])[data-walk-direction="right"] { --facing: -1; }
     :root[data-cat-page] .cat-portrait #cat-pet {
       position: absolute;
       z-index: 3;
@@ -79,6 +79,9 @@
       25%, 75% { opacity: 1; }
     }
     .cat-portrait .grogy-cat .cat-tail { animation: none; }
+    .cat-portrait .grogy-cat[data-petted] .cat-tail { animation: grogy-tail-wiggle 760ms ease-in-out; }
+    .cat-portrait .pet-smile { visibility: hidden; }
+    .cat-portrait .grogy-cat[data-petted] .pet-smile { visibility: visible; }
     .cat-box-layer { position: absolute; left: var(--box-center); bottom: 8px; width: min(190px, 74%); height: 132px; translate: -50% 0; pointer-events: none; }
     .cat-box-layer span { position: absolute; inset: 0; }
     .cat-box-back { z-index: 0; }
@@ -113,6 +116,7 @@
     @media (prefers-reduced-motion: reduce) {
       .cat-portrait .grogy-cat :is(.cat-lid, .cat-lash) { animation: none !important; }
       .cat-portrait .grogy-cat .cat-head { transition: none; }
+      .cat-portrait .grogy-cat[data-petted] .cat-tail { animation: none; }
       .cat-heart { animation-name: cat-heart-fade; animation-duration: 700ms; translate: var(--heart-drift) -12px; }
     }
     .cat-care { padding: clamp(16px, 3vw, 30px); }
@@ -521,8 +525,12 @@
 
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const walkSpeed = 47; // Match the roaming cat's walking pace in pixels per second.
+    const runSpeed = 115;
+    const runThreshold = 160;
+    const finalWalkDistance = 95;
     const sleepDelay = 60_000;
     let entrance;
+    let entrancePace;
     let sleepTimer;
     let groomTimer;
 
@@ -650,12 +658,24 @@
 
     const petCooldown = 2000;
     let lastPet = -Infinity;
+    let petReactionTimer;
+
+    function clearPetReaction() {
+      clearTimeout(petReactionTimer);
+      delete portrait.dataset.petted;
+      hearts.replaceChildren();
+    }
     pet.addEventListener('click', () => {
       if (pet.hidden) return;
       void playCatMeow();
       const now = performance.now();
       if (portrait.dataset.hungerMood === 'hungry' || now - lastPet < petCooldown) return;
       lastPet = now;
+      clearPetReaction();
+      clearTimeout(groomTimer);
+      portrait.dataset.state = 'idle';
+      portrait.dataset.petted = '';
+      petReactionTimer = setTimeout(clearPetReaction, 1350);
       const burst = document.createDocumentFragment();
       for (let i = 0; i < 3; i++) {
         const heart = document.createElement('span');
@@ -702,6 +722,8 @@
     function startCatScene() {
       resetTreePlay();
       entrance?.cancel();
+      entrance = undefined;
+      clearPetReaction();
       clearTimeout(groomTimer);
       portrait.hidden = false;
       portrait.dataset.state = 'idle';
@@ -717,19 +739,40 @@
       const pathLength = Math.hypot(x, y);
       if (pathLength < 1) return;
       portrait.dataset.walkDirection = x < 0 ? 'right' : 'left';
-      portrait.dataset.state = 'walking';
       pet.hidden = true;
-      entrance = portrait.animate([
-        { transform: 'translate(' + x + 'px, ' + y + 'px)' },
-        { transform: 'translate(0, 0)' }
-      ], { duration: pathLength / walkSpeed * 1000, easing: 'linear' });
-      entrance.onfinish = () => {
-        pet.hidden = false;
-        if (portrait.dataset.state === 'walking') portrait.dataset.state = 'idle';
+      const transformAt = remaining => {
+        const scale = remaining / pathLength;
+        return 'translate(' + x * scale + 'px, ' + y * scale + 'px)';
       };
+      function moveToSeat(from, to, pace, speed, onArrival) {
+        entrancePace = pace;
+        portrait.dataset.state = pace;
+        const motion = portrait.animate([
+          { transform: transformAt(from) }, { transform: transformAt(to) }
+        ], { duration: (from - to) / speed * 1000, easing: 'linear' });
+        entrance = motion;
+        motion.onfinish = () => {
+          if (entrance !== motion) return;
+          entrance = undefined;
+          onArrival();
+        };
+      }
+      function walkToSeat(from) {
+        moveToSeat(from, 0, 'walking', walkSpeed, () => {
+          portrait.dataset.state = 'idle';
+          pet.hidden = false;
+        });
+      }
+      if (pathLength > runThreshold) {
+        moveToSeat(pathLength, finalWalkDistance, 'running', runSpeed, () => walkToSeat(finalWalkDistance));
+      } else {
+        walkToSeat(pathLength);
+      }
     }
 
     portrait.innerHTML = catMarkup;
+    portrait.querySelector('.cat-face').insertAdjacentHTML('beforeend',
+      '<g class="pet-smile"><path d="M132 306 Q165 329 216 289 Q204 333 175 338 Q147 341 132 306Z" fill="#352928"/><path d="M151 326 Q170 314 191 323 Q173 342 151 326Z" fill="#e9898c"/></g>');
     const hunger = watchCatHunger(portrait, (mood, previous) => {
       if (portrait.hidden) return;
       if (scene.dataset.equippedSeat === treeSeat) {
@@ -739,11 +782,11 @@
       if (mood === 'hungry') {
         clearTimeout(sleepTimer);
         clearTimeout(groomTimer);
-        hearts.replaceChildren();
+        clearPetReaction();
         if (entrance?.playState === 'running') entrance.pause();
         portrait.dataset.state = 'idle';
       } else if (previous === 'hungry' && entrance?.playState === 'paused') {
-        portrait.dataset.state = 'walking';
+        portrait.dataset.state = entrancePace;
         entrance.play();
         resetSleepTimer();
       } else if (mood === 'tired' || previous === 'hungry' || previous === 'tired') {
@@ -764,7 +807,7 @@
       document.addEventListener(event, resetSleepTimer, { capture: true, passive: true });
     }
     setInterval(() => {
-      if (reducedMotion.matches || document.hidden || portrait.hidden || portrait.dataset.state !== 'idle' ||
+      if (reducedMotion.matches || document.hidden || portrait.hidden || portrait.hasAttribute('data-petted') || portrait.dataset.state !== 'idle' ||
           ['tired', 'hungry'].includes(portrait.dataset.hungerMood)) return;
       portrait.dataset.state = 'grooming';
       groomTimer = setTimeout(() => { portrait.dataset.state = 'idle'; }, 2600);
