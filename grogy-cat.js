@@ -76,6 +76,88 @@ const loaf = `
     <path class="loaf-collar" d="M118 528 C170 553 250 553 302 530"/>
   </svg>`;
 
+export const catToyOwnershipKey = 'fivey_cat_owned_toys';
+export const catToyCatalog = [
+  { id: 'oversized-plushie', name: 'Oversized Plushie', image: new URL('./cat-oversized-plushie.png', import.meta.url).href, price: 5, xp: 10 }
+];
+
+export function ownedCatToys(user) {
+  const owned = user?.user_metadata?.[catToyOwnershipKey];
+  return Array.isArray(owned) ? catToyCatalog.filter(toy => owned.includes(toy.id)) : [];
+}
+
+function watchCatToys(cat) {
+  let owned = [];
+  let account;
+  let idleUntil = 0;
+  let nextPlay = 0;
+  let displayed;
+  let playTimer;
+
+  function stop() {
+    clearTimeout(playTimer);
+    displayed?.remove();
+    displayed = undefined;
+    delete cat.dataset.toySide;
+  }
+
+  function resetIdle() {
+    idleUntil = 0;
+    stop();
+  }
+
+  function refresh() {
+    if (!owned.length || cat.dataset.state !== 'idle' || cat.hasAttribute('data-petted') ||
+        cat.matches(':active') || document.hidden || reducedMotion.matches ||
+        !cat.getClientRects().length || document.querySelector('dialog[open]')) {
+      resetIdle();
+      return;
+    }
+    if (displayed) return;
+    const now = Date.now();
+    if (!idleUntil) idleUntil = now + 2600 + Math.random() * 1400;
+    if (now < Math.max(idleUntil, nextPlay)) return;
+    const { left, right, top, bottom, width } = cat.getBoundingClientRect();
+    if (right <= 0 || left >= innerWidth || bottom <= 0 || top >= innerHeight) return;
+    const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
+    const reach = width * .44;
+    const rightSide = facesRight ? innerWidth - right >= reach || left < reach : left < reach;
+    const toy = owned[Math.floor(Math.random() * owned.length)];
+    const picture = document.createElement('img');
+    picture.className = 'cat-owned-toy';
+    picture.alt = '';
+    picture.dataset.toy = toy.id;
+    picture.src = toy.image;
+    displayed = picture;
+    cat.dataset.toySide = rightSide ? 'right' : 'left';
+    cat.append(picture);
+    nextPlay = now + 14_000 + Math.random() * 6000;
+    playTimer = setTimeout(stop, 6000);
+  }
+
+  new MutationObserver(refresh).observe(cat, {
+    attributes: true,
+    attributeFilter: ['data-state', 'data-petted', 'hidden']
+  });
+  cat.addEventListener('pointerdown', resetIdle);
+  document.addEventListener('visibilitychange', refresh);
+  reducedMotion.addEventListener?.('change', refresh);
+
+  return {
+    refresh,
+    setUser(user) {
+      const updated = ownedCatToys(user);
+      if (account !== user?.id || (displayed && !updated.some(toy => toy.id === displayed.dataset.toy))) {
+        resetIdle();
+        nextPlay = 0;
+      }
+      account = user?.id;
+      owned = updated;
+      refresh();
+    }
+  };
+}
+
 const hungerKey = 'fivey_cat_hunger';
 const hungerInterval = 180_000;
 export const mealHunger = 25;
@@ -116,6 +198,7 @@ export function watchCatHunger(cat, onMood = () => {}) {
     document.head.append(hungerStyles);
   }
   cat.insertAdjacentHTML('beforeend', '<span class="cat-hunger-ui"><span class="cat-hunger-meter" role="meter" aria-label="Hunger Bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span class="cat-hunger-fill"></span><span class="cat-hunger-number">100%</span></span><span class="cat-hunger-tooltip" aria-hidden="true">Hunger Bar</span><span class="cat-hunger-speech" role="status" hidden></span></span><span class="cat-stomach-growl" aria-hidden="true">∿ ∿</span>');
+  const toyPlay = watchCatToys(cat);
   const meter = cat.querySelector('.cat-hunger-meter');
   const number = cat.querySelector('.cat-hunger-number');
   const speech = cat.querySelector('.cat-hunger-speech');
@@ -199,6 +282,7 @@ export function watchCatHunger(cat, onMood = () => {}) {
   function setUser(account) {
     if (!account?.id) return;
     user = account;
+    toyPlay.setUser(account);
     refresh();
   }
 
@@ -207,7 +291,8 @@ export function watchCatHunger(cat, onMood = () => {}) {
     const { data } = await client.auth.getSession();
     if (!user) setUser(data?.session?.user);
     client.auth.onAuthStateChange((event, session) => {
-      if (event === 'USER_UPDATED') setUser(session?.user);
+      if (event === 'USER_UPDATED' || event === 'SIGNED_IN') setUser(session?.user);
+      if (event === 'SIGNED_OUT') toyPlay.setUser(null);
     });
   }).catch(() => {});
   window.addEventListener('storage', event => {
@@ -217,11 +302,22 @@ export function watchCatHunger(cat, onMood = () => {}) {
   setInterval(() => {
     refresh();
     remindWhenHungry();
+    toyPlay.refresh();
   }, 1000);
   return { ready, setUser, say };
 }
 
 const HUNGER_STYLES = `
+.grogy-cat .cat-owned-toy { position:absolute; z-index:2; width:70%; height:auto; max-width:none; bottom:21%; pointer-events:none; user-select:none; animation:cat-owned-toy-arrive 220ms ease-out both; }
+.grogy-cat[data-toy-side="left"] .cat-owned-toy { right:69%; }
+.grogy-cat[data-toy-side="right"] .cat-owned-toy { left:69%; }
+.grogy-cat[data-toy-side="left"] .cat-rig { --facing:1; }
+.grogy-cat[data-toy-side="right"] .cat-rig { --facing:-1; }
+.grogy-cat[data-toy-side] .cat-head { animation:grogy-rub 900ms ease-in-out infinite; }
+.grogy-cat[data-toy-side] .cat-rig { animation:grogy-rub-lean 900ms ease-in-out infinite; }
+.grogy-cat[data-state="idle"][data-toy-side] .cat-lid { animation:none !important; transform:scaleY(1); }
+.grogy-cat[data-state="idle"][data-toy-side] .cat-lash { animation:none; opacity:1; }
+@keyframes cat-owned-toy-arrive { from { opacity:0; scale:.8; } to { opacity:1; scale:1; } }
 .grogy-cat .cat-hunger-ui { position:absolute; z-index:4; left:50%; bottom:98%; width:86px; transform:translateX(-50%); pointer-events:none; color:#f5fbff; font:700 11px/1.25 system-ui,sans-serif; }
 .grogy-cat .cat-hunger-meter { display:block; position:relative; isolation:isolate; overflow:hidden; height:16px; border:1px solid var(--hunger-color); border-radius:9px; background:#171d21; text-align:center; pointer-events:auto; --hunger-color:#6ce899; --hunger-fill:100%; }
 .grogy-cat .cat-hunger-fill { position:absolute; z-index:-1; inset:0 auto 0 0; width:var(--hunger-fill); background:var(--hunger-color); }
