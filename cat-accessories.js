@@ -10,6 +10,8 @@ export const catAccessoryCatalog = [
     image: new URL('./cat-cowboy-hat.png', import.meta.url).href },
   { id: 'detective-hat', name: 'Detective Hat', slot: 'head', price: 30, xp: 250,
     image: new URL('./cat-detective-hat.png', import.meta.url).href },
+  { id: 'knit-bonnets', name: 'Knit Bonnets', slot: 'head', price: 36, xp: 330,
+    image: new URL('./cat-knit-bonnets.png', import.meta.url).href },
   { id: 'crown', name: 'Crown', personalized: true, slot: 'head', price: 100, xp: 2000,
     image: new URL('./cat-crown.png', import.meta.url).href }
 ];
