@@ -1,4 +1,4 @@
-const sprite = new URL('./grogy-toy-play.webp', import.meta.url);
+const sprite = new URL('./grogy-toy-play.webp?v=2', import.meta.url);
 const framesPerSecond = 12;
 const columns = 8;
 const frameCount = 62;
