@@ -27,6 +27,9 @@ export const catAccessoryCatalog = [
   { id: 'bandana', name: 'Bandana', slot: 'head', price: 63, xp: 600,
     image: new URL('./cat-bandana.png', import.meta.url).href,
     fit: { ratio: '440 / 402', width: 1.3, anchor: '31%' } },
+  { id: 'mini-pumpkin-hat', name: 'Mini Pumpkin Hat', slot: 'head', price: 80, xp: 750,
+    image: new URL('./cat-mini-pumpkin-hat.png', import.meta.url).href,
+    fit: { ratio: '440 / 440', width: 1.1, anchor: '73%' } },
   { id: 'crown', name: 'Crown', personalized: true, slot: 'head', price: 100, xp: 2000,
     image: new URL('./cat-crown.png', import.meta.url).href,
     fit: { ratio: '440 / 275', width: 1.0, anchor: '91%' } }
