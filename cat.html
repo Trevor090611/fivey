@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./brand.css">
   <link rel="stylesheet" href="./auth.css?v=magenta2">
   <link rel="stylesheet" href="./fivey-chat.css?v=16">
-  <link rel="stylesheet" href="./cat-feeding.css">
+  <link rel="stylesheet" href="./cat-feeding.css?v=motion1">
   <style>
     :root[data-cat-page] {
       color-scheme: light;
@@ -538,11 +538,11 @@
   </main>
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
-    import { showCatMeal } from './cat-feeding.js';
+    import { showCatMeal } from './cat-feeding.js?v=motion1';
     import { catAccessoryCatalog, catAccessoriesFor, catAccessoriesKey } from './cat-accessories.js?v=2';
     import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
     import { catMarkup, catHungerFor, catIdleSleepDelay, catToyCatalog, catToyOwnershipKey,
-      hungerAfterMeal, ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=accessories2';
+      hungerAfterMeal, ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=motion1';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
     function selectCareTab(selected) {
@@ -640,7 +640,7 @@
       clearTimeout(treeTimer);
       if (!treeAvailable() || treePlaying) return;
       treeTimer = setTimeout(() => {
-        if (treeAvailable() && portrait.dataset.state === 'idle') void playWithTree();
+        if (treeAvailable() && portrait.dataset.state === 'idle' && !portrait.dataset.toySide) void playWithTree();
         else planTreePlay();
       }, 16_000 + Math.random() * 16_000);
     }
@@ -766,7 +766,7 @@
       clearTimeout(sleepTimer);
       if (portrait.dataset.state === 'sleeping') portrait.dataset.state = 'idle';
       function sleepWhenStill() {
-        if (treePlaying || portrait.dataset.state !== 'idle') {
+        if (treePlaying || portrait.dataset.toySide || portrait.dataset.state !== 'idle') {
           sleepTimer = setTimeout(sleepWhenStill, 500);
           return;
         }
@@ -809,6 +809,8 @@
       }
       try {
         await showCatMeal(portrait, food);
+      } catch (error) {
+        console.warn('The cat’s meal artwork could not be shown.', error);
       } finally {
         portrait.dataset.state = 'idle';
         pet.hidden = false;
@@ -906,7 +908,7 @@
       document.addEventListener(event, resetSleepTimer, { capture: true, passive: true });
     }
     setInterval(() => {
-      if (reducedMotion.matches || document.hidden || portrait.hidden || portrait.hasAttribute('data-petted') || portrait.dataset.state !== 'idle' ||
+      if (reducedMotion.matches || document.hidden || portrait.hidden || portrait.hasAttribute('data-petted') || portrait.dataset.toySide || portrait.dataset.state !== 'idle' ||
           ['tired', 'hungry'].includes(portrait.dataset.hungerMood)) return;
       portrait.dataset.state = 'grooming';
       groomTimer = setTimeout(() => { portrait.dataset.state = 'idle'; }, 2600);

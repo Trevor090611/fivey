@@ -13,8 +13,11 @@
   top: var(--meal-top, 52%);
   width: var(--meal-width, 75%);
   aspect-ratio: var(--meal-ratio, 4 / 3);
+  z-index: 1;
   pointer-events: none;
 }
+
+.cat-meal-foreground { z-index: 3; }
 
 .cat-meal > * {
   position: absolute;
@@ -79,7 +82,7 @@
   animation: grogy-meal-empty 5.2s ease both;
 }
 
-.cat-portrait .grogy-cat[data-state="eating"] .cat-head {
+.cat-portrait .grogy-cat[data-meal] .cat-head {
   animation: grogy-eat-head 5.2s ease-in-out both;
 }
 
@@ -88,11 +91,11 @@
   --eat-tilt: -11deg;
 }
 
-.cat-portrait .grogy-cat[data-state="eating"] .cat-lid {
+.cat-portrait .grogy-cat[data-meal] .cat-lid {
   animation: grogy-eat-eyes 5.2s ease-in-out both;
 }
 
-.cat-portrait .grogy-cat[data-state="eating"] .cat-tongue {
+.cat-portrait .grogy-cat[data-meal] .cat-tongue {
   animation: grogy-eat-mouth 5.2s ease-in-out both;
   visibility: visible;
   fill: #e9898c;
@@ -126,7 +129,7 @@
 
 @keyframes grogy-meal-can {
   0%, 100% { opacity: 0; }
-  9%, 91% { opacity: 1; }
+  9%, 97% { opacity: 1; }
 }
 
 @keyframes grogy-meal-empty {
@@ -135,8 +138,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cat-portrait .grogy-cat[data-state="eating"] :is(.cat-head, .cat-lid, .cat-tongue),
+  .cat-portrait .grogy-cat[data-meal] :is(.cat-head, .cat-lid, .cat-tongue),
   .cat-meal > * { animation: none; }
-  .cat-portrait .grogy-cat[data-state="eating"] .cat-tongue,
+  .cat-portrait .grogy-cat[data-meal] .cat-tongue,
   .cat-meal-can-interior { visibility: hidden; }
 }

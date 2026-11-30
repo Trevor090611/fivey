@@ -1,8 +1,11 @@
 import { catAccessoryLayers } from './cat-accessories.js?v=2';
 
-const sprite = new URL('./grogy-toy-play.webp?v=2', import.meta.url);
+const sprite = new URL('./grogy-toy-play-fixed.webp', import.meta.url);
 const framesPerSecond = 12;
 const columns = 8;
+const frameWidth = 224;
+const frameHeight = 128;
+let atlas;
 const frameCount = 62;
 export const toyPlayDuration = Math.ceil(frameCount / framesPerSecond * 1000);
 
@@ -29,23 +32,26 @@ export function loadToyAnimation() {
   if (!spriteReady) {
     const preload = new Image();
     preload.src = sprite.href;
-    spriteReady = preload.decode().catch(() => {
+    spriteReady = preload.decode().then(() => {
+      atlas = preload;
+      return true;
+    }).catch(() => {
       spriteReady = undefined;
       return false;
-    }).then(result => result !== false);
+    });
   }
   return spriteReady;
 }
 
 export const toyAnimationStyles = `
-.grogy-cat[data-toy-side] > .cat-rig { visibility:hidden; }
+
 .grogy-cat .cat-toy-clip {
-  position:absolute; z-index:3; width:198%; aspect-ratio:7 / 4;
-  left:-20%; bottom:-11%; pointer-events:none;
+  position:absolute; z-index:3; width:238%; aspect-ratio:7 / 4;
+  left:-31%; bottom:-16%; pointer-events:none;
 }
-.grogy-cat[data-toy-side="left"] .cat-toy-clip { left:-78%; scale:-1 1; }
+.grogy-cat[data-toy-side="left"] .cat-toy-clip { left:-107%; scale:-1 1; }
 .cat-toy-clip .cat-toy-actor {
-  position:absolute; z-index:1; inset:0; background-repeat:no-repeat; background-size:800% 800%;
+  position:absolute; z-index:1; inset:0; width:100%; height:100%;
 }
 .cat-toy-clip .cat-toy-prop {
   position:absolute; width:35%; height:62%; object-fit:contain; max-width:none;
@@ -67,25 +73,41 @@ export function playToyAnimation(cat, picture, side) {
   stage.className = 'cat-toy-clip';
   stage.setAttribute('aria-hidden', 'true');
   picture.className = 'cat-toy-prop';
-  const actor = document.createElement('span');
+  const actor = document.createElement('canvas');
   actor.className = 'cat-toy-actor';
-  actor.style.backgroundImage = 'url("' + sprite.href + '")';
+  actor.width = frameWidth;
+  actor.height = frameHeight;
+  const pixels = actor.getContext('2d');
   stage.append(picture, actor);
   stage.insertAdjacentHTML('beforeend', catAccessoryLayers);
   cat.dataset.toySide = side;
   cat.append(stage);
+  const rigFade = cat.querySelector('.cat-rig')?.animate([
+    { opacity: 1 }, { opacity: 0, offset: .055 }, { opacity: 0, offset: .945 }, { opacity: 1 }
+  ], { duration: toyPlayDuration, fill: 'both' });
+  stage.animate([
+    { opacity: 0 }, { opacity: 1, offset: .055 }, { opacity: 1, offset: .945 }, { opacity: 0 }
+  ], { duration: toyPlayDuration, fill: 'both' });
 
   function draw(frame) {
-    const x = frame % columns * 100 / (columns - 1);
-    const y = Math.floor(frame / columns) * 100 / (columns - 1);
-    actor.style.backgroundPosition = x + '% ' + y + '%';
+    const x = frame % columns * frameWidth;
+    const y = Math.floor(frame / columns) * frameHeight;
+    pixels.clearRect(0, 0, frameWidth, frameHeight);
+    pixels.drawImage(atlas, x, y, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
+
+    // Use the same scale and anchor as the repaired source frames.
+    const shotScale = frame <= 34 ? 1 : frame <= 47
+      ? 1 - (frame - 34) * .05 / 13
+      : .95 - (frame - 47) * .06 / 14;
+    const alignX = position => 76 / 224 * 100 + (position - 76 / 224 * 100) * shotScale;
+    const alignY = position => 113 / 128 * 100 + (position - 113 / 128 * 100) * shotScale;
     const [toyX, toyY, tilt] = poseAt(propTrack, frame);
-    picture.style.left = toyX / 336 * 100 + '%';
-    picture.style.top = toyY / 192 * 100 + '%';
+    picture.style.left = alignX(toyX / 336 * 100) + '%';
+    picture.style.top = alignY(toyY / 192 * 100) + '%';
     picture.style.rotate = tilt + 'deg';
     const [headX, headY, headTilt] = poseAt(headTrack, frame);
-    stage.style.setProperty('--hat-x', headX + '%');
-    stage.style.setProperty('--hat-y', headY + '%');
+    stage.style.setProperty('--hat-x', alignX(headX) + '%');
+    stage.style.setProperty('--hat-y', alignY(headY) + '%');
     stage.style.setProperty('--hat-tilt', headTilt + 'deg');
   }
 
@@ -105,6 +127,7 @@ export function playToyAnimation(cat, picture, side) {
 
   return () => {
     cancelAnimationFrame(animation);
+    rigFade?.cancel();
     stage.remove();
     delete cat.dataset.toySide;
   };

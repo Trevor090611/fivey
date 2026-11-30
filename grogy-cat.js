@@ -1,5 +1,5 @@
 import { connectClient } from './auth-client.js';
-import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=accessories2';
+import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=motion1';
 import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=2';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
@@ -149,7 +149,7 @@ function watchCatToys(cat) {
       if (!ready) return;
       const bounds = cat.getBoundingClientRect();
       const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
-      const reach = bounds.width * .78;
+      const reach = bounds.width * .95;
       const rightSide = facesRight
         ? innerWidth - bounds.right >= reach || bounds.left < reach
         : bounds.left < reach;
@@ -358,7 +358,7 @@ ${catAccessoryStyles}
 .grogy-cat:is([data-hunger-mood="tired"],[data-hunger-mood="hungry"])[data-state="idle"] .cat-lid { animation:none !important; transform:scaleY(.58); }
 .grogy-cat[data-hunger-mood="hungry"][data-state="idle"] .cat-lid { transform:scaleY(.75); }
 .grogy-cat[data-hunger-mood="hungry"] .cat-hunger-expression { display:inline !important; }
-.grogy-cat[data-hunger-mood="hungry"] :is(.cat-tail,.cat-head,.cat-lash,.cat-lid) { animation:none !important; transition:none !important; }
+.grogy-cat[data-hunger-mood="hungry"]:not([data-state="eating"]) :is(.cat-tail,.cat-head,.cat-lash,.cat-lid) { animation:none !important; transition:none !important; }
 .fivey-chat .grogy-cat[data-hunger-mood="hungry"]::after { animation:none; }
 .grogy-cat[data-hunger-mood="hungry"] .cat-stomach-growl { display:block; position:absolute; top:62%; right:8%; color:#ffd07e; font:900 17px/1 system-ui,sans-serif; text-shadow:0 1px 3px #32170c; animation:cat-belly-growl 2.8s ease-in-out infinite; }
 @keyframes cat-belly-growl { 0%, 55%, 100% { opacity:.35; scale:.8; } 64%, 80% { opacity:1; scale:1.16; } 72% { scale:.9; } }
@@ -497,6 +497,10 @@ export function grogyCat(button, { onActivate }) {
     if (reducedMotion.matches || mood === 'hungry' || mood === 'tired') return;
     groomTimer = setTimeout(() => {
       if (state !== 'idle' || performance.now() - idleSince < groomAfter - 50) return;
+      if (button.dataset.toySide) {
+        planGroom();
+        return;
+      }
       setState('grooming');
       groomTimer = setTimeout(() => {
         if (state === 'grooming') setState('idle');
@@ -684,7 +688,7 @@ export function grogyCat(button, { onActivate }) {
     }
   }
   setInterval(() => {
-    if (state !== 'idle' || performance.now() - lastTouch < catIdleSleepDelay) return;
+    if (state !== 'idle' || button.dataset.toySide || performance.now() - lastTouch < catIdleSleepDelay) return;
     // About half the time it first finds a button to nap on.
     if (mood === 'normal' && attached?.mode !== 'top' && !reducedMotion.matches && !document.hidden && Math.random() < 0.5) {
       const choice = pickButton('top');
@@ -704,7 +708,7 @@ export function grogyCat(button, { onActivate }) {
     walkTimer = setTimeout(startWalk, wait);
   }
   function startWalk() {
-    if (state !== 'idle' || document.hidden) {
+    if (state !== 'idle' || button.dataset.toySide || document.hidden) {
       planWalk();
       return;
     }
