@@ -1,0 +1,142 @@
+.cat-portrait .grogy-cat[data-state="eating"] {
+  z-index: 3;
+}
+
+.cat-portrait .grogy-cat[data-state="eating"] .cat-rig {
+  --facing: 1;
+  z-index: 2;
+}
+
+.cat-meal {
+  position: absolute;
+  left: var(--meal-left, -17%);
+  top: var(--meal-top, 52%);
+  width: var(--meal-width, 75%);
+  aspect-ratio: var(--meal-ratio, 4 / 3);
+  pointer-events: none;
+}
+
+.cat-meal > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cat-meal-art {
+  z-index: 1;
+  animation: grogy-meal-bites 5.2s ease-in-out both;
+  transform-origin: 57% 76%;
+}
+
+.cat-meal[data-can] {
+  --meal-ratio: 1;
+}
+
+.cat-meal[data-can="sardines"] {
+  --meal-left: -13%;
+  --meal-top: 49%;
+  --meal-width: 74%;
+  --meal-ratio: 9 / 10;
+  --can-front: polygon(0 39%, 18% 39%, 72% 40%, 100% 30%, 100% 100%, 0 100%);
+  --can-inside: polygon(15% 13%, 22% 10%, 35% 9%, 46% 10%, 52% 9%, 65% 10%, 73% 13%, 74% 22%, 74% 39%, 14% 39%, 14% 22%);
+  --can-interior: linear-gradient(#c6c9d1, #666e7c);
+}
+
+.cat-meal[data-can="tuna"] {
+  --meal-left: -21%;
+  --meal-top: 54%;
+  --meal-width: 77%;
+  --can-front: polygon(0 36%, 6% 44%, 18% 49%, 33% 53%, 50% 54%, 67% 53%, 82% 49%, 94% 43%, 100% 36%, 100% 100%, 0 100%);
+  --can-inside: polygon(8% 36%, 10% 30%, 14% 26%, 23% 25%, 35% 24%, 50% 23%, 55% 21%, 63% 21%, 75% 25%, 85% 29%, 91% 35%, 89% 41%, 82% 47%, 68% 51%, 50% 54%, 33% 52%, 18% 48%, 10% 42%);
+  --can-interior: radial-gradient(ellipse at 48% 47%, #ac7b42, #49301b 68%);
+}
+
+.cat-meal[data-can="pate"] {
+  --meal-left: -23%;
+  --meal-top: 34%;
+  --meal-width: 84%;
+  --can-front: polygon(20% 51%, 27% 58%, 38% 63%, 50% 65%, 62% 63%, 73% 58%, 80% 51%, 100% 100%, 0 100%);
+  --can-inside: polygon(24% 54%, 26% 51%, 34% 48%, 42% 46%, 49% 47%, 57% 50%, 68% 54%, 72% 59%, 62% 63%, 50% 65%, 37% 63%, 28% 59%);
+  --can-interior: radial-gradient(ellipse at 50% 55%, #a6a088, #6e6954 72%);
+}
+
+.cat-meal[data-can] .cat-meal-art,
+.cat-meal-can-front {
+  animation: grogy-meal-can 5.2s ease both;
+}
+
+.cat-meal-can-front {
+  z-index: 3;
+  clip-path: var(--can-front);
+}
+
+.cat-meal-can-interior {
+  z-index: 1;
+  background: var(--can-interior);
+  clip-path: var(--can-inside);
+  animation: grogy-meal-empty 5.2s ease both;
+}
+
+.cat-portrait .grogy-cat[data-state="eating"] .cat-head {
+  animation: grogy-eat-head 5.2s ease-in-out both;
+}
+
+.cat-portrait .grogy-cat[data-meal="can"] {
+  --eat-depth: 32%;
+  --eat-tilt: -11deg;
+}
+
+.cat-portrait .grogy-cat[data-state="eating"] .cat-lid {
+  animation: grogy-eat-eyes 5.2s ease-in-out both;
+}
+
+.cat-portrait .grogy-cat[data-state="eating"] .cat-tongue {
+  animation: grogy-eat-mouth 5.2s ease-in-out both;
+  visibility: visible;
+  fill: #e9898c;
+}
+
+@keyframes grogy-eat-head {
+  0%, 8%, 96%, 100% { translate: 0 0; rotate: 0deg; }
+  23%, 36%, 50%, 64%, 76% { translate: -12% var(--eat-depth, 28%); rotate: var(--eat-tilt, -8deg); }
+  28%, 42%, 56%, 70% { translate: -11% calc(var(--eat-depth, 28%) - 5%); rotate: -4deg; }
+  86% { translate: -4% 8%; rotate: -3deg; }
+}
+
+@keyframes grogy-eat-eyes {
+  0%, 13%, 91%, 100% { transform: scaleY(0); }
+  22%, 81% { transform: scaleY(1); }
+}
+
+@keyframes grogy-eat-mouth {
+  0%, 17%, 26%, 40%, 54%, 68%, 79%, 100% { opacity: 0; }
+  22%, 35%, 49%, 63%, 75% { opacity: 1; }
+}
+
+@keyframes grogy-meal-bites {
+  0% { opacity: 0; scale: .75; }
+  9%, 24% { opacity: 1; scale: 1; }
+  29%, 40% { opacity: 1; scale: .8; }
+  45%, 55% { opacity: 1; scale: .59; }
+  60%, 70% { opacity: 1; scale: .36; }
+  77%, 100% { opacity: 0; scale: .12; }
+}
+
+@keyframes grogy-meal-can {
+  0%, 100% { opacity: 0; }
+  9%, 91% { opacity: 1; }
+}
+
+@keyframes grogy-meal-empty {
+  0%, 38%, 100% { opacity: 0; }
+  76%, 91% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-portrait .grogy-cat[data-state="eating"] :is(.cat-head, .cat-lid, .cat-tongue),
+  .cat-meal > * { animation: none; }
+  .cat-portrait .grogy-cat[data-state="eating"] .cat-tongue,
+  .cat-meal-can-interior { visibility: hidden; }
+}
