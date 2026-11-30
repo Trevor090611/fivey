@@ -537,8 +537,8 @@
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
     import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
-    import { catMarkup, catHungerFor, catToyCatalog, catToyOwnershipKey, hungerAfterMeal,
-      ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=toys1';
+    import { catMarkup, catHungerFor, catIdleSleepDelay, catToyCatalog, catToyOwnershipKey,
+      hungerAfterMeal, ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=toys2';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
     function selectCareTab(selected) {
@@ -599,7 +599,6 @@
     const runSpeed = 115;
     const runThreshold = 160;
     const finalWalkDistance = 95;
-    const sleepDelay = 60_000;
     let entrance;
     let entrancePace;
     let sleepTimer;
@@ -759,17 +758,16 @@
 
     function resetSleepTimer() {
       clearTimeout(sleepTimer);
-      if (portrait.dataset.hungerMood === 'hungry') return;
       if (portrait.dataset.state === 'sleeping') portrait.dataset.state = 'idle';
       function sleepWhenStill() {
-        if (treePlaying) {
+        if (treePlaying || portrait.dataset.state !== 'idle') {
           sleepTimer = setTimeout(sleepWhenStill, 500);
           return;
         }
         clearTimeout(groomTimer);
         portrait.dataset.state = 'sleeping';
       }
-      sleepTimer = setTimeout(sleepWhenStill, portrait.dataset.hungerMood === 'tired' ? 20_000 : sleepDelay);
+      sleepTimer = setTimeout(sleepWhenStill, catIdleSleepDelay);
     }
 
     function entranceOffset(destination) {
@@ -850,17 +848,13 @@
         else planTreePlay();
       }
       if (mood === 'hungry') {
-        clearTimeout(sleepTimer);
         clearTimeout(groomTimer);
         clearPetReaction();
         if (entrance?.playState === 'running') entrance.pause();
-        portrait.dataset.state = 'idle';
+        if (portrait.dataset.state !== 'sleeping') portrait.dataset.state = 'idle';
       } else if (previous === 'hungry' && entrance?.playState === 'paused') {
         portrait.dataset.state = entrancePace;
         entrance.play();
-        resetSleepTimer();
-      } else if (mood === 'tired' || previous === 'hungry' || previous === 'tired') {
-        resetSleepTimer();
       }
     });
     Promise.all([hunger.ready, portrait.querySelector('.cat-walker img').decode().catch(() => {})]).then(startCatScene);
