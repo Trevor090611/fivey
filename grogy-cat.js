@@ -3,7 +3,7 @@ import { connectClient } from './auth-client.js';
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
 // chat) or drag it anywhere on the screen (it runs on all four legs while dragged). On its own it
 // blinks every 2 seconds, sometimes walks around for up to 3 seconds, grooms itself after 10 still
-// seconds, and falls asleep in a loaf after 30 seconds without anyone touching it. Sometimes it goes to
+// seconds, and falls asleep in a loaf after 10 minutes without anyone touching it. Sometimes it goes to
 // a nearby button to pat it with a paw (the button shakes with each pat), lick it or rub its face on
 // it, and sometimes it naps on
 // top of a button; clicking that button wakes it with a meow.
@@ -14,7 +14,8 @@ const image = name => new URL('./grogy/cat-' + name + '.png', import.meta.url).h
 const positionKey = 'grogy-cat-position-v1';
 const groomAfter = 10000;
 const groomLength = 2600; // 31 poses at the video's 12 poses a second
-const sleepAfter = 30000;
+export const catIdleSleepDelay = 10 * 60_000;
+const toyPlayInterval = 2 * 60_000;
 const walkSpeed = 47; // pixels per second, matched to the stride so the paws don't slide
 const margin = 8;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,7 +79,8 @@ const loaf = `
 
 export const catToyOwnershipKey = 'fivey_cat_owned_toys';
 export const catToyCatalog = [
-  { id: 'oversized-plushie', name: 'Oversized Plushie', image: new URL('./cat-oversized-plushie.png', import.meta.url).href, price: 5, xp: 10 }
+  { id: 'oversized-plushie', name: 'Oversized Plushie', image: new URL('./cat-oversized-plushie.png', import.meta.url).href, price: 5, xp: 10 },
+  { id: 'hard-plastic-chew-toy', name: 'Hard Plastic Chew Toy', image: new URL('./cat-hard-plastic-chew-toy.png', import.meta.url).href, price: 10, xp: 20 }
 ];
 
 export function ownedCatToys(user) {
@@ -89,7 +91,6 @@ export function ownedCatToys(user) {
 function watchCatToys(cat) {
   let owned = [];
   let account;
-  let idleUntil = 0;
   let nextPlay = 0;
   let displayed;
   let playTimer;
@@ -101,22 +102,21 @@ function watchCatToys(cat) {
     delete cat.dataset.toySide;
   }
 
-  function resetIdle() {
-    idleUntil = 0;
-    stop();
-  }
-
   function refresh() {
-    if (!owned.length || cat.dataset.state !== 'idle' || cat.hasAttribute('data-petted') ||
-        cat.matches(':active') || document.hidden || reducedMotion.matches ||
-        !cat.getClientRects().length || document.querySelector('dialog[open]')) {
-      resetIdle();
+    if (!owned.length || cat.dataset.state === 'sleeping') {
+      nextPlay = 0;
+      stop();
       return;
     }
-    if (displayed) return;
     const now = Date.now();
-    if (!idleUntil) idleUntil = now + 2600 + Math.random() * 1400;
-    if (now < Math.max(idleUntil, nextPlay)) return;
+    if (!nextPlay) nextPlay = now + toyPlayInterval;
+    if (cat.dataset.state !== 'idle' || cat.hasAttribute('data-petted') ||
+        cat.matches(':active') || document.hidden || reducedMotion.matches ||
+        !cat.getClientRects().length || document.querySelector('dialog[open]')) {
+      stop();
+      return;
+    }
+    if (displayed || now < nextPlay) return;
     const { left, right, top, bottom, width } = cat.getBoundingClientRect();
     if (right <= 0 || left >= innerWidth || bottom <= 0 || top >= innerHeight) return;
     const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
@@ -131,7 +131,7 @@ function watchCatToys(cat) {
     displayed = picture;
     cat.dataset.toySide = rightSide ? 'right' : 'left';
     cat.append(picture);
-    nextPlay = now + 14_000 + Math.random() * 6000;
+    nextPlay = now + toyPlayInterval;
     playTimer = setTimeout(stop, 6000);
   }
 
@@ -139,7 +139,7 @@ function watchCatToys(cat) {
     attributes: true,
     attributeFilter: ['data-state', 'data-petted', 'hidden']
   });
-  cat.addEventListener('pointerdown', resetIdle);
+  cat.addEventListener('pointerdown', stop);
   document.addEventListener('visibilitychange', refresh);
   reducedMotion.addEventListener?.('change', refresh);
 
@@ -148,7 +148,7 @@ function watchCatToys(cat) {
     setUser(user) {
       const updated = ownedCatToys(user);
       if (account !== user?.id || (displayed && !updated.some(toy => toy.id === displayed.dataset.toy))) {
-        resetIdle();
+        stop();
         nextPlay = 0;
       }
       account = user?.id;
@@ -648,7 +648,7 @@ export function grogyCat(button, { onActivate }) {
     greet();
   }, true);
 
-  // Sleeping: 30 seconds after anyone last touched the cat (a click, key press or drag), it lies down
+  // Sleeping: 10 minutes after anyone last touched the cat (a click, key press or drag), it lies down
   // in a loaf and sleeps until someone touches it again. Walks and grooming wait while it sleeps.
   function touched() {
     lastTouch = performance.now();
@@ -658,10 +658,9 @@ export function grogyCat(button, { onActivate }) {
     }
   }
   setInterval(() => {
-    const delay = mood === 'tired' ? 12_000 : sleepAfter;
-    if (mood === 'hungry' || state !== 'idle' || performance.now() - lastTouch < delay) return;
+    if (state !== 'idle' || performance.now() - lastTouch < catIdleSleepDelay) return;
     // About half the time it first finds a button to nap on.
-    if (mood !== 'tired' && attached?.mode !== 'top' && !reducedMotion.matches && !document.hidden && Math.random() < 0.5) {
+    if (mood === 'normal' && attached?.mode !== 'top' && !reducedMotion.matches && !document.hidden && Math.random() < 0.5) {
       const choice = pickButton('top');
       if (choice) {
         goTo(choice, 'top', () => setState('sleeping'));
@@ -838,9 +837,8 @@ export function grogyCat(button, { onActivate }) {
       clearTimeout(stillTimer);
       detach();
       button.classList.remove('is-meowing');
-      setState('idle');
-    } else if (previous === 'hungry') {
-      lastTouch = performance.now();
+      if (state !== 'sleeping') setState('idle');
+    } else if (previous === 'hungry' && state !== 'sleeping') {
       setState('idle');
     }
     planWalk();
