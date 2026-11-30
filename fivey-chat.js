@@ -4,7 +4,7 @@ import { connectClient } from './auth-client.js';
 import { authConfig } from './auth-config.js';
 import { localChatMessages } from './grogy-conversation.js?v=2';
 import { articleSummary } from './article-summary.js?v=2';
-import { catHungerFor, grogyCat, hungerMood } from './grogy-cat.js?v=antlers1';
+import { catHungerFor, grogyCat, hungerMood } from './grogy-cat.js?v=bandana1';
 const questionCost = 1;
 // Summarizing a blog article costs 2 Orbies, paid each time a summary is written.
 const summaryCost = 2;

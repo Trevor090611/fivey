@@ -24,6 +24,9 @@ export const catAccessoryCatalog = [
   { id: 'holiday-antlers', name: 'Holiday Antlers', slot: 'head', price: 55, xp: 500,
     image: new URL('./cat-holiday-antlers.png', import.meta.url).href,
     fit: { ratio: '440 / 440', width: 1.45, anchor: '54%' } },
+  { id: 'bandana', name: 'Bandana', slot: 'head', price: 63, xp: 600,
+    image: new URL('./cat-bandana.png', import.meta.url).href,
+    fit: { ratio: '440 / 402', width: 1.3, anchor: '31%' } },
   { id: 'crown', name: 'Crown', personalized: true, slot: 'head', price: 100, xp: 2000,
     image: new URL('./cat-crown.png', import.meta.url).href,
     fit: { ratio: '440 / 275', width: 1.0, anchor: '91%' } }
