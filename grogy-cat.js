@@ -1,4 +1,5 @@
 import { connectClient } from './auth-client.js';
+import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
 // chat) or drag it anywhere on the screen (it runs on all four legs while dragged). On its own it
@@ -94,14 +95,23 @@ function watchCatToys(cat) {
   let owned = [];
   let account;
   let nextPlay = 0;
+  let pending;
   let displayed;
+  let stopAnimation;
   let playTimer;
 
   function stop() {
     clearTimeout(playTimer);
-    displayed?.remove();
+    pending = undefined;
     displayed = undefined;
-    delete cat.dataset.toySide;
+    stopAnimation?.();
+    stopAnimation = undefined;
+  }
+
+  function canPlay() {
+    return cat.dataset.state === 'idle' && !cat.hasAttribute('data-petted') &&
+      !cat.matches(':active') && !document.hidden && !reducedMotion.matches &&
+      cat.getClientRects().length && !document.querySelector('dialog[open]');
   }
 
   function refresh() {
@@ -112,29 +122,40 @@ function watchCatToys(cat) {
     }
     const now = Date.now();
     if (!nextPlay) nextPlay = now + toyPlayInterval;
-    if (cat.dataset.state !== 'idle' || cat.hasAttribute('data-petted') ||
-        cat.matches(':active') || document.hidden || reducedMotion.matches ||
-        !cat.getClientRects().length || document.querySelector('dialog[open]')) {
+    if (!canPlay()) {
       stop();
       return;
     }
-    if (displayed || now < nextPlay) return;
-    const { left, right, top, bottom, width } = cat.getBoundingClientRect();
+    if (displayed || pending || now < nextPlay) return;
+    const { left, right, top, bottom } = cat.getBoundingClientRect();
     if (right <= 0 || left >= innerWidth || bottom <= 0 || top >= innerHeight) return;
-    const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
-    const reach = width * .44;
-    const rightSide = facesRight ? innerWidth - right >= reach || left < reach : left < reach;
+
     const toy = owned[Math.floor(Math.random() * owned.length)];
-    const picture = document.createElement('img');
-    picture.className = 'cat-owned-toy';
+    const picture = new Image();
     picture.alt = '';
-    picture.dataset.toy = toy.id;
     picture.src = toy.image;
-    displayed = picture;
-    cat.dataset.toySide = rightSide ? 'right' : 'left';
-    cat.append(picture);
-    nextPlay = now + toyPlayInterval;
-    playTimer = setTimeout(stop, 6000);
+    const request = { toy };
+    pending = request;
+    Promise.all([loadToyAnimation(), picture.decode()]).then(([ready]) => {
+      if (pending !== request) return;
+      pending = undefined;
+      if (!canPlay()) return;
+      nextPlay = Date.now() + toyPlayInterval;
+      if (!ready) return;
+      const bounds = cat.getBoundingClientRect();
+      const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
+      const reach = bounds.width * .78;
+      const rightSide = facesRight
+        ? innerWidth - bounds.right >= reach || bounds.left < reach
+        : bounds.left < reach;
+      displayed = toy;
+      stopAnimation = playToyAnimation(cat, picture, rightSide ? 'right' : 'left');
+      playTimer = setTimeout(stop, toyPlayDuration);
+    }).catch(() => {
+      if (pending !== request) return;
+      pending = undefined;
+      nextPlay = Date.now() + toyPlayInterval;
+    });
   }
 
   new MutationObserver(refresh).observe(cat, {
@@ -149,7 +170,8 @@ function watchCatToys(cat) {
     refresh,
     setUser(user) {
       const updated = ownedCatToys(user);
-      if (account !== user?.id || (displayed && !updated.some(toy => toy.id === displayed.dataset.toy))) {
+      if (account !== user?.id || (displayed && !updated.includes(displayed)) ||
+          (pending && !updated.includes(pending.toy))) {
         stop();
         nextPlay = 0;
       }
@@ -310,16 +332,7 @@ export function watchCatHunger(cat, onMood = () => {}) {
 }
 
 const HUNGER_STYLES = `
-.grogy-cat .cat-owned-toy { position:absolute; z-index:2; width:70%; height:auto; max-width:none; bottom:21%; pointer-events:none; user-select:none; animation:cat-owned-toy-arrive 220ms ease-out both; }
-.grogy-cat[data-toy-side="left"] .cat-owned-toy { right:69%; }
-.grogy-cat[data-toy-side="right"] .cat-owned-toy { left:69%; }
-.grogy-cat[data-toy-side="left"] .cat-rig { --facing:1; }
-.grogy-cat[data-toy-side="right"] .cat-rig { --facing:-1; }
-.grogy-cat[data-toy-side] .cat-head { animation:grogy-rub 900ms ease-in-out infinite; }
-.grogy-cat[data-toy-side] .cat-rig { animation:grogy-rub-lean 900ms ease-in-out infinite; }
-.grogy-cat[data-state="idle"][data-toy-side] .cat-lid { animation:none !important; transform:scaleY(1); }
-.grogy-cat[data-state="idle"][data-toy-side] .cat-lash { animation:none; opacity:1; }
-@keyframes cat-owned-toy-arrive { from { opacity:0; scale:.8; } to { opacity:1; scale:1; } }
+${toyAnimationStyles}
 .grogy-cat .cat-hunger-ui { position:absolute; z-index:4; left:50%; bottom:98%; width:86px; transform:translateX(-50%); pointer-events:none; color:#f5fbff; font:700 11px/1.25 system-ui,sans-serif; }
 .grogy-cat .cat-hunger-meter { display:block; position:relative; isolation:isolate; overflow:hidden; height:16px; border:1px solid var(--hunger-color); border-radius:9px; background:#171d21; text-align:center; pointer-events:auto; --hunger-color:#6ce899; --hunger-fill:100%; }
 .grogy-cat .cat-hunger-fill { position:absolute; z-index:-1; inset:0 auto 0 0; width:var(--hunger-fill); background:var(--hunger-color); }
