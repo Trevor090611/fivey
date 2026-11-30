@@ -3,7 +3,7 @@
 // Unlocks are saved under a key that includes the account id, so account-data.js keeps
 // them on the user's account. Analytics entries are the course id itself (as before);
 // other features are saved as "feature:course".
-import { getOrbiesBalance, spendOrbies } from './orbies-wallet.js?v=grogy1';
+import { chestMinimumPercent, getOrbiesBalance, spendOrbies } from './orbies-wallet.js?v=practice-chest70';
 
 const features = {
   analytics: {
@@ -140,7 +140,7 @@ export function askToUnlock(account, course, name, feature = 'analytics') {
       title.textContent = 'Not enough Orbies';
       body.replaceChildren(
         paragraph(`Unlocking ${featureTitle(name)} costs ${cost} Orbies. You have ${format.format(balance)}.`),
-        paragraph('Score 80% or higher in Practice By Units or Practice All Units to earn an Orbies chest.')
+        paragraph(`Score ${chestMinimumPercent}% or higher on any practice question set to earn an Orbies chest.`)
       );
       const ok = button('OK', () => dialog.close());
       actions.replaceChildren(ok);

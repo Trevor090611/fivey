@@ -1,5 +1,5 @@
 import { analyticsAccount } from './auth-gate.js?v=orbie-controls2';
-import { createChest, qualifiesForChest } from './orbies-wallet.js?v=chest20';
+import { createChest, qualifiesForChest } from './orbies-wallet.js?v=practice-chest70';
 import { units, unitPool } from './practice-units.js?v=13';
 import { renderPracticePlot } from './practice-plot.js?v=1';
 
@@ -498,7 +498,7 @@ function markChoice(field, index, result, text) {
   label.append(badge);
 }
 
-function guardQuestionSet() {
+function guardQuestionSet(isActive) {
   const dialog = document.querySelector('#question-set-exit');
   const cancel = dialog.querySelector('[data-cancel]');
   const fallback = document.querySelector('#practice-back').href;
@@ -564,7 +564,7 @@ function guardQuestionSet() {
   });
   cancel.addEventListener('click', () => dialog.close());
   window.addEventListener('pageshow', event => {
-    if (event.persisted) enable();
+    if (event.persisted && isActive()) enable();
   });
   enable();
   return disable;
@@ -667,7 +667,7 @@ function setupPractice(selected, count, minutes = 0) {
 
   function render(set) {
     active = true;
-    const stopExitGuard = guardQuestionSet();
+    const stopExitGuard = guardQuestionSet(() => active);
     quiz.replaceChildren();
     quiz.hidden = false;
     const reviews = [];
@@ -772,37 +772,54 @@ function setupPractice(selected, count, minutes = 0) {
       if (timer) timer.hidden = true;
       const message = expired ? 'Time is up. Your set was submitted.' : 'Set submitted.';
       status.textContent = message;
+      const mode = params.get('mode') === 'set' && params.has('unit') ? 'unit' : 'allUnits';
+      const practiceExam = params.get('mode') === 'timed' && params.get('from') === 'exams';
       if (!restoring) {
+        if (analyticsAccount && analyticsAccount !== 'guest' && qualifiesForChest(score, set.length)) {
+          attempt.chestId = params.get('run');
+        }
         attempt.finished = true;
         attempt.expired = Boolean(expired);
         save();
       }
       const attempted = set.length - unanswered.length;
-      summary.textContent = 'Score: ' + score + ' of ' + set.length + ' (' + Math.round(score / set.length * 100) + '%).';
+      const percentage = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+      summary.textContent = 'Score: ' + score + ' of ' + set.length + ' (' + percentage.format(score / set.length) + ').';
       summary.hidden = false;
-      if (restoring) return;
+      stopExitGuard();
+      if (restoring) {
+        if (attempt.chestId) void offerChest();
+        return;
+      }
       summary.focus();
 
       if (!attempted) return;
       markCompleted(reviews.filter(({ field }) => field.querySelector(':checked')).map(({ item }) => item));
-      const mode = params.get('mode') === 'set' && params.has('unit') ? 'unit' : 'allUnits';
       const results = reviews.flatMap(({ field, item }) => {
         const checked = field.querySelector(':checked');
         return checked ? [{ unit: item.unit, correct: Number(checked.value) === item.answer }] : [];
       });
-      const practiceExam = params.get('mode') === 'timed' && params.get('from') === 'exams';
       if (practiceExam) recordPracticeExam(score, set.length, selected);
       const recording = recordSet(results, mode).catch(() => {
         status.textContent = message + ' Your analytics could not be saved.';
       });
-      if (!practiceExam && analyticsAccount && analyticsAccount !== 'guest' && qualifiesForChest(mode, score, set.length)) {
-        const openReward = async () => {
-          const practiceSetup = minutes
-            ? { mode: 'mixed', units: selected.join(','), count, minutes }
-            : mode === 'unit' ? { mode: 'unit', unit: selected[0], count } : { count };
-          const id = await createChest(analyticsAccount, course, selected[0], set.length, practiceSetup);
-          await recording;
+      if (attempt.chestId) void offerChest(recording);
+
+      async function offerChest(recording) {
+        const practiceSetup = minutes
+          ? { mode: 'mixed', units: selected.join(','), count, minutes, ...(practiceExam ? { from: 'exams' } : {}) }
+          : mode === 'unit' ? { mode: 'unit', unit: selected[0], count } : { count };
+        try {
+          const id = await createChest(analyticsAccount, course, selected[0], set.length, practiceSetup, attempt.chestId);
           const rewardUrl = './orbies-reward.html?' + new URLSearchParams({ chest: id });
+          const link = document.createElement('a');
+          link.href = rewardUrl;
+          link.className = 'practice-button';
+          link.textContent = 'Open your Orbies chest';
+          link.addEventListener('click', stopExitGuard);
+          summary.after(link);
+          if (restoring) return;
+          await recording;
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches && document.body.animate) {
             const fade = document.createElement('div');
             fade.className = 'orbies-page-fade';
@@ -815,12 +832,10 @@ function setupPractice(selected, count, minutes = 0) {
               fill: 'forwards'
             }).finished.catch(() => {});
           }
-          stopExitGuard();
           location.assign(rewardUrl);
-        };
-        void openReward().catch(() => {
-          status.textContent += ' Your Orbies chest could not be saved. Check that site storage is available.';
-        });
+        } catch {
+          status.textContent += ' Your Orbies chest could not be saved. Refresh this set to try again.';
+        }
       }
     }
 

@@ -1,5 +1,7 @@
 const payouts = [0, 2, 4, 8, 10, 15];
 export const clicksToOpen = 4;
+export const chestMinimumPercent = 70;
+const bonusStarChance = 0.30;
 
 export function orbiesKey(account) {
   return 'fivey-orbies-v1:' + account;
@@ -95,14 +97,13 @@ export function selectCozySeat(account, item, confirmed = false) {
   });
 }
 
-export function qualifiesForChest(mode, correct, total) {
-  return (mode === 'unit' || mode === 'allUnits') && total > 0 && correct * 5 >= total * 4;
+export function qualifiesForChest(correct, total) {
+  return total > 0 && correct * 100 >= total * chestMinimumPercent;
 }
 
-export async function createChest(account, course, unit, total, practiceSetup) {
-  const id = crypto.randomUUID();
+export async function createChest(account, course, unit, total, practiceSetup, id = crypto.randomUUID()) {
   await updateWallet(account, wallet => {
-    wallet.chests[id] = { course, unit, total, practiceSetup, clicks: 0, stars: 1 };
+    wallet.chests[id] ??= { course, unit, total, practiceSetup, clicks: 0, stars: 1 };
   });
   return id;
 }
@@ -118,7 +119,7 @@ export function clickChest(account, id) {
     if (!chest) throw new Error('Chest unavailable');
     if (chest.clicks >= clicksToOpen) return chest;
     chest.clicks++;
-    if (Math.random() < .2) chest.stars = Math.min(chest.stars + 1, payouts.length - 1);
+    if (Math.random() < bonusStarChance) chest.stars = Math.min(chest.stars + 1, payouts.length - 1);
     if (chest.clicks === clicksToOpen) {
       chest.reward = payouts[chest.stars];
       wallet.balance += chest.reward;

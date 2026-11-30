@@ -1,5 +1,5 @@
 import { analyticsAccount } from './auth-gate.js?v=orbies-chest1';
-import { clickChest, clicksToOpen, getChest } from './orbies-wallet.js?v=chest20';
+import { clickChest, clicksToOpen, getChest } from './orbies-wallet.js?v=practice-chest70';
 
 const id = new URLSearchParams(location.search).get('chest');
 const page = document.body;
@@ -87,10 +87,11 @@ try {
   if (!chest) {
     unavailable.hidden = false;
   } else {
-    revealReturn.href = './practice.html?' + new URLSearchParams({
-      course: chest.course,
-      ...(chest.practiceSetup ?? { mode: 'unit', unit: chest.unit, count: chest.total })
-    });
+    const { from, ...setup } = chest.practiceSetup ?? { mode: 'unit', unit: chest.unit, count: chest.total };
+    const { mode, ...examOptions } = setup;
+    revealReturn.href = from === 'exams'
+      ? './full-length.html?' + new URLSearchParams({ course: chest.course, ...examOptions }) + '#practice-exams-panel'
+      : './practice.html?' + new URLSearchParams({ course: chest.course, ...setup });
     revealReturn.addEventListener('click', () => {
       try {
         sessionStorage.setItem('fivey-orbies-arrival', JSON.stringify({
