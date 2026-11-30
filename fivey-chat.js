@@ -52,17 +52,38 @@ let siteFollowUp;
 let autopilot;
 let introduced = false;
 let clientPromise;
+let catName = 'Grogy';
+let introduction;
 let pending;
 const messages = [];
 const geminiEndpoint = new URL('/functions/v1/fivey-gemini', authConfig.url);
 let activePractice;
 let modelWorker;
 
+const introText = () => `Hi, I’m ${catName}, your AP tutor on Fivey. I can chat, explain AP topics, and use Fivey’s study material when it helps. Ask for a quiz on a unit to open its practice questions. If you need to find something on Fivey, I can show you which buttons to click or take you there with your permission.`;
+
+function updateChatName(user) {
+  const savedName = user?.user_metadata?.fivey_cat_name;
+  catName = typeof savedName === 'string' && savedName.length <= 10 && savedName.trim()
+    ? savedName.trim() : 'Grogy';
+  widget.setAttribute('aria-label', `${catName} AP tutor`);
+  open.setAttribute('aria-label', `Ask ${catName}, your AP tutor (you can drag ${catName} around)`);
+  close.setAttribute('aria-label', `Close ${catName}`);
+  typing.setAttribute('aria-label', `${catName} is thinking`);
+  panel.querySelector('#fivey-chat-title').textContent = `${catName} · AP tutor`;
+  for (const label of log.querySelectorAll('[data-speaker="Grogy"] .chat-speaker')) {
+    label.textContent = catName;
+  }
+  if (introduction) introduction.textContent = introText();
+}
+
 function toggle(isOpen) {
   panel.hidden = !isOpen;
   if (isOpen && !introduced) {
     introduced = true;
-    addMessage('Grogy', 'Hi, I’m Grogy, your AP tutor on Fivey. I can chat, explain AP topics, and use Fivey’s study material when it helps. Ask for a quiz on a unit to open its practice questions. If you need to find something on Fivey, I can show you which buttons to click or take you there with your permission.');
+    introduction = document.createElement('span');
+    introduction.textContent = introText();
+    addMessage('Grogy', introText(), introduction);
   }
   open.setAttribute('aria-expanded', String(isOpen));
   (isOpen ? (input.disabled ? close : input) : open).focus();
@@ -127,8 +148,8 @@ function appendFormattedReply(message, text) {
   appendSegment();
 }
 
-function addMessage(speaker, text) {
-  if (speaker === 'You' || speaker === 'Grogy') {
+function addMessage(speaker, text, content) {
+  if (!content && (speaker === 'You' || speaker === 'Grogy')) {
     messages.push({ role: speaker === 'You' ? 'user' : 'assistant', content: text });
   }
   const message = document.createElement('div');
@@ -136,9 +157,10 @@ function addMessage(speaker, text) {
   message.dataset.speaker = speaker;
   const label = document.createElement('strong');
   label.className = 'chat-speaker';
-  label.textContent = speaker;
+  label.textContent = speaker === 'Grogy' ? catName : speaker;
   message.append(label);
-  if (speaker === 'Grogy') appendFormattedReply(message, text);
+  if (content) message.append(content);
+  else if (speaker === 'Grogy') appendFormattedReply(message, text);
   else message.append(text);
   typing.before(message);
   log.scrollTop = log.scrollHeight;
@@ -186,20 +208,31 @@ function fail(message) {
   finish(message);
 }
 
-async function getChatSession() {
-  clientPromise ??= connectClient().catch(error => {
+function getChatClient() {
+  clientPromise ??= connectClient().then(client => {
+    client.auth.onAuthStateChange((event, session) => updateChatName(session?.user));
+    return client;
+  }).catch(error => {
     clientPromise = undefined;
     throw error;
   });
-  const client = await clientPromise;
+  return clientPromise;
+}
+void getChatClient().catch(() => {});
+
+class ChatSignInError extends Error {}
+
+async function getChatSession() {
+  const client = await getChatClient();
   const { data, error } = await client.auth.getSession();
-  if (error || !data.session) throw new Error('Sign in again to ask Grogy.');
+  if (error || !data.session) throw new ChatSignInError(`Sign in again to ask ${catName}.`);
+  updateChatName(data.session.user);
   return { client, session: data.session };
 }
 
 function insufficientOrbies() {
   if (pending) input.value = pending.draft;
-  finish('You need ' + costLabel + ' to ask Grogy.');
+  finish(`You need ${costLabel} to ask ${catName}.`);
 }
 
 async function payForReply(account) {
@@ -401,13 +434,13 @@ async function ask(review) {
     } else if (activePractice) {
       addMessage('Grogy', 'The model couldn’t reply right now. Here’s Fivey’s answer key:\n\n' + formatPracticeAnswer(activePractice));
     } else {
-      fail('Grogy couldn’t reach a model right now. Try again in a moment.');
+      fail(`${catName} couldn’t reach a model right now. Try again in a moment.`);
       return;
     }
     finish('');
   } catch (error) {
-    fail(error?.message === 'Sign in again to ask Grogy.' ? error.message :
-      'Grogy couldn’t complete the request. Check your connection and try again.');
+    fail(error instanceof ChatSignInError ? error.message :
+      `${catName} couldn’t complete the request. Check your connection and try again.`);
   }
 }
 
@@ -472,7 +505,7 @@ async function summarizeArticle({ title, text, summary: overview = '' }) {
     const fromArticle = !summary;
     if (fromArticle) summary = articleSummary(title, text, overview);
     if (!summary) {
-      finish('Grogy couldn’t find enough text in this article to summarize, so no Orbies were used.');
+      finish(`${catName} couldn’t find enough text in this article to summarize, so no Orbies were used.`);
       return;
     }
     if (!await spendOrbies(account, summaryCost)) {
@@ -482,8 +515,8 @@ async function summarizeArticle({ title, text, summary: overview = '' }) {
     addMessage('Grogy', 'Here is a summary of “' + title + '”' + (fromArticle ? ', section by section, in the article’s own words' : '') + ':\n\n' + summary);
     finish('');
   } catch (error) {
-    finish(error?.message === 'Sign in again to ask Grogy.' ? error.message :
-      'Grogy couldn’t summarize the article. Check your connection and try again.');
+    finish(error instanceof ChatSignInError ? error.message :
+      `${catName} couldn’t summarize the article. Check your connection and try again.`);
   }
 }
 
@@ -514,7 +547,7 @@ document.addEventListener('fivey:explain-answer', ({ detail }) => {
   if (!detail || !Object.hasOwn(courseNames, detail.course)) return;
   toggle(true);
   if (pending) {
-    addMessage('Grogy', 'I’m still working on the current reply. Click Explain with Grogy again when it finishes.');
+    addMessage('Grogy', 'I’m still working on the current reply. Try asking for the explanation again when it finishes.');
     return;
   }
   ask(detail);
