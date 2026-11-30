@@ -83,7 +83,8 @@ export const catToyCatalog = [
   { id: 'oversized-plushie', name: 'Oversized Plushie', image: new URL('./cat-oversized-plushie.png', import.meta.url).href, price: 5, xp: 10 },
   { id: 'hard-plastic-chew-toy', name: 'Hard Plastic Chew Toy', image: new URL('./cat-hard-plastic-chew-toy.png', import.meta.url).href, price: 10, xp: 20 },
   { id: 'plain-rubber-ball', name: 'Plain Rubber Ball', image: new URL('./cat-plain-rubber-ball.png', import.meta.url).href, price: 13, xp: 30 },
-  { id: 'catnip-free-fabric-mice', name: 'Catnip-free fabric mice', image: new URL('./cat-catnip-free-fabric-mice.png', import.meta.url).href, price: 17, xp: 40 }
+  { id: 'catnip-free-fabric-mice', name: 'Catnip-free fabric mice', image: new URL('./cat-catnip-free-fabric-mice.png', import.meta.url).href, price: 17, xp: 40 },
+  { id: 'silvervine-sticks', name: 'Silvervine sticks', image: new URL('./cat-silvervine-sticks.png', import.meta.url).href, price: 25, xp: 60 }
 ];
 
 export function ownedCatToys(user) {
