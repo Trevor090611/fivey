@@ -506,7 +506,8 @@
         <p id="cat-food-status" role="status"></p>
       </div>
       <div role="tabpanel" id="care-toys" aria-labelledby="care-toys-tab" tabindex="0" hidden>
-        <div class="cat-care-grid"><p class="cat-care-empty">Your cat has no toys yet.</p></div>
+        <div class="cat-care-grid" id="cat-toy-grid"></div>
+        <p id="cat-toy-status" role="status"></p>
       </div>
       <div role="tabpanel" id="care-accessories" aria-labelledby="care-accessories-tab" tabindex="0" hidden>
         <div class="cat-care-grid"><p class="cat-care-empty">Your cat has no accessories yet.</p></div>
@@ -536,7 +537,8 @@
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
     import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
-    import { catMarkup, catHungerFor, hungerAfterMeal, playCatMeow, watchCatHunger } from './grogy-cat.js?v=sardines1';
+    import { catMarkup, catHungerFor, catToyCatalog, catToyOwnershipKey, hungerAfterMeal,
+      ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=toys1';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
     function selectCareTab(selected) {
@@ -981,6 +983,81 @@
       return button;
     });
 
+    const toyStatus = document.querySelector('#cat-toy-status');
+    const toyShop = document.querySelector('#cat-toy-grid');
+    let toyOwnership;
+    let toyPending = false;
+    const toyCards = catToyCatalog.map(toy => {
+      const { card, preview, button } = createCareCard(toy.name, () => {
+        if (button.disabled || purchaseDialog.open) return;
+        toyStatus.textContent = '';
+        confirmPurchase(toy.name, foodPrice(toy.price), () => buyToy(toy));
+      });
+      const image = document.createElement('img');
+      image.src = toy.image;
+      image.alt = '';
+      preview.append(image);
+      toyShop.append(card);
+      return { toy, button };
+    });
+
+    function paintToys() {
+      for (const { toy, button } of toyCards) {
+        const owned = toyOwnership?.some(item => item.id === toy.id);
+        button.textContent = owned ? 'Owned' : foodPrice(toy.price);
+        button.setAttribute('aria-label', owned ? toy.name + ', owned' : 'Purchase ' + toy.name + ' for ' + foodPrice(toy.price));
+        button.disabled = !toyOwnership || !analyticsAccount || toyPending || owned;
+      }
+    }
+    paintToys();
+
+    function setToyOwnership(user) {
+      toyOwnership = user?.id ? ownedCatToys(user) : undefined;
+      paintToys();
+    }
+
+    async function buyToy(toy) {
+      if (toyPending) return;
+      toyPending = true;
+      paintToys();
+      const alreadyOwned = new Error('Toy already owned');
+      let reward;
+      try {
+        const purchased = await purchaseConsumable(analyticsAccount, toy.price, async () => {
+          const user = await currentUser();
+          const saved = user.user_metadata?.[catToyOwnershipKey];
+          const owned = Array.isArray(saved) ? saved : [];
+          if (owned.includes(toy.id)) {
+            setToyOwnership(user);
+            throw alreadyOwned;
+          }
+          const previousXP = savedXP(user);
+          const { data, error } = await auth.updateUser({ data: {
+            [catToyOwnershipKey]: [...owned, toy.id],
+            [xpKey]: Math.min(maxXP, previousXP + toy.xp)
+          } });
+          if (error || !data?.user) throw error || new Error('Missing updated account');
+          reward = { user: data.user, xp: savedXP(data.user) - previousXP };
+        });
+        if (!purchased) {
+          toyStatus.textContent = 'You need ' + foodPrice(toy.price) + ' to buy ' + toy.name + '.';
+          return;
+        }
+        setToyOwnership(reward.user);
+        hunger.setUser(reward.user);
+        totalXP = savedXP(reward.user);
+        paint();
+        toyStatus.textContent = toy.name + ' purchased. +' + reward.xp + ' EXP.';
+      } catch (error) {
+        toyStatus.textContent = error === alreadyOwned
+          ? 'You already own ' + toy.name + '.'
+          : 'Could not buy ' + toy.name + '. Please try again.';
+      } finally {
+        toyPending = false;
+        paintToys();
+      }
+    }
+
     function paintSeats() {
       let seats = { owned: [], equipped: 'cardbox' };
       try { if (analyticsAccount) seats = getCozySeats(analyticsAccount); } catch {}
@@ -1166,8 +1243,13 @@
     });
 
     if (auth) {
+      auth.onAuthStateChange((event, session) => {
+        if (event === 'USER_UPDATED' || event === 'SIGNED_IN') setToyOwnership(session?.user);
+        if (event === 'SIGNED_OUT') setToyOwnership(null);
+      });
       try {
         const user = await currentUser();
+        setToyOwnership(user);
         hunger.setUser(user);
         totalXP = savedXP(user);
       } catch {
