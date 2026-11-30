@@ -1,5 +1,6 @@
 import { connectClient } from './auth-client.js';
-import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js';
+import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=accessories1';
+import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
 // chat) or drag it anywhere on the screen (it runs on all four legs while dragged). On its own it
@@ -311,6 +312,7 @@ export function watchCatHunger(cat, onMood = () => {}) {
     if (!account?.id) return;
     user = account;
     toyPlay.setUser(account);
+    dressCat(cat, account);
     refresh();
   }
 
@@ -319,8 +321,11 @@ export function watchCatHunger(cat, onMood = () => {}) {
     const { data } = await client.auth.getSession();
     if (!user) setUser(data?.session?.user);
     client.auth.onAuthStateChange((event, session) => {
-      if (event === 'USER_UPDATED' || event === 'SIGNED_IN') setUser(session?.user);
-      if (event === 'SIGNED_OUT') toyPlay.setUser(null);
+      if (event === 'USER_UPDATED' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') setUser(session?.user);
+      if (event === 'SIGNED_OUT') {
+        toyPlay.setUser(null);
+        dressCat(cat, null);
+      }
     });
   }).catch(() => {});
   window.addEventListener('storage', event => {
@@ -337,6 +342,7 @@ export function watchCatHunger(cat, onMood = () => {}) {
 
 const HUNGER_STYLES = `
 ${toyAnimationStyles}
+${catAccessoryStyles}
 .grogy-cat .cat-hunger-ui { position:absolute; z-index:4; left:50%; bottom:98%; width:86px; transform:translateX(-50%); pointer-events:none; color:#f5fbff; font:700 11px/1.25 system-ui,sans-serif; }
 .grogy-cat .cat-hunger-meter { display:block; position:relative; isolation:isolate; overflow:hidden; height:16px; border:1px solid var(--hunger-color); border-radius:9px; background:#171d21; text-align:center; pointer-events:auto; --hunger-color:#6ce899; --hunger-fill:100%; }
 .grogy-cat .cat-hunger-fill { position:absolute; z-index:-1; inset:0 auto 0 0; width:var(--hunger-fill); background:var(--hunger-color); }
@@ -374,10 +380,11 @@ export const catMarkup = `
         <path class="cat-hunger-expression" style="display:none" d="M83 219 l42 5 M218 200 l41 -12 M145 325 Q164 304 181 322" fill="none" stroke="#352928" stroke-width="8" stroke-linecap="round"/>
         <ellipse class="cat-tongue" cx="166" cy="326" rx="17" ry="13"/>
       </svg>
+      ${catAccessoryLayers}
     </span>
   </span>
-  <span class="cat-walker" aria-hidden="true"><img src="${walkStrip}" alt="" draggable="false"></span>
-  <span class="cat-groomer" aria-hidden="true"><img src="${groomStrip}" alt="" draggable="false"></span>
+  <span class="cat-walker" aria-hidden="true"><span class="cat-sprite-strip"><img src="${walkStrip}" alt="" draggable="false"></span>${catAccessoryLayers}</span>
+  <span class="cat-groomer" aria-hidden="true"><span class="cat-sprite-strip"><img src="${groomStrip}" alt="" draggable="false"></span>${catAccessoryLayers}</span>
   <span class="cat-zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></span>`;
 
 let audio;
