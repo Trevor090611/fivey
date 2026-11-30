@@ -1,6 +1,6 @@
 import { connectClient } from './auth-client.js';
 import { playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=sombrero1';
-import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=7';
+import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=8';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
 // chat) or drag it anywhere on the screen (it runs on all four legs while dragged). On its own it
