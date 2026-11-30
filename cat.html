@@ -539,10 +539,10 @@
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=luxurious-sofa1';
     import { showCatMeal } from './cat-feeding.js';
-    import { catAccessoryCatalog, catAccessoriesFor, catAccessoriesKey } from './cat-accessories.js';
+    import { catAccessoryCatalog, catAccessoriesFor, catAccessoriesKey } from './cat-accessories.js?v=2';
     import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
     import { catMarkup, catHungerFor, catIdleSleepDelay, catToyCatalog, catToyOwnershipKey,
-      hungerAfterMeal, ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=accessories1';
+      hungerAfterMeal, ownedCatToys, playCatMeow, watchCatHunger } from './grogy-cat.js?v=accessories2';
 
     const careTabs = [...document.querySelectorAll('.cat-care-tabs [role="tab"]')];
     function selectCareTab(selected) {
@@ -726,6 +726,7 @@
     new MutationObserver(() => {
       updateNameCount();
       updateNameLabels();
+      paintAccessories();
     }).observe(nameTitle, { childList: true, characterData: true, subtree: true });
     updateNameCount();
     updateNameLabels();
@@ -970,7 +971,7 @@
       button.type = 'button';
       button.addEventListener('click', onChoose);
       card.append(preview, heading, button);
-      return { card, preview, button };
+      return { card, preview, heading, button };
     }
 
     const seatCards = seatCatalog.sort((a, b) => cozySeatPrices[a.id] - cozySeatPrices[b.id]).map(item => {
@@ -1090,14 +1091,20 @@
     const accessoryStatus = document.querySelector('#cat-accessory-status');
     let accessories;
     let accessoryPending = false;
+    function accessoryName(item) {
+      if (!item.personalized) return item.name;
+      const name = nameTitle.textContent.replace(/ the Cat$/, '');
+      return name + "'s " + item.name;
+    }
+
     const accessoryCards = catAccessoryCatalog.map(item => {
-      const { card, preview, button } = createCareCard(item.name, () => {
+      const { card, preview, heading, button } = createCareCard(accessoryName(item), () => {
         if (button.disabled || purchaseDialog.open) return;
         accessoryStatus.textContent = '';
         if (accessories.owned.includes(item.id)) {
           void toggleAccessory(item);
         } else {
-          confirmPurchase(item.name, foodPrice(item.price), () => buyAccessory(item));
+          confirmPurchase(accessoryName(item), foodPrice(item.price), () => buyAccessory(item));
         }
       });
       const image = document.createElement('img');
@@ -1105,17 +1112,19 @@
       image.alt = '';
       preview.append(image);
       accessoryShop.append(card);
-      return { item, card, button };
+      return { item, card, heading, button };
     });
 
     function paintAccessories() {
-      for (const { item, card, button } of accessoryCards) {
+      for (const { item, card, heading, button } of accessoryCards) {
+        const name = accessoryName(item);
+        heading.textContent = name;
         const equipped = accessories?.equipped[item.slot] === item.id;
         const owned = accessories?.owned.includes(item.id);
         card.dataset.equipped = String(equipped);
         button.textContent = owned ? (equipped ? 'Unequip' : 'Equip') : foodPrice(item.price);
         const action = equipped ? 'Unequip ' : 'Equip ';
-        button.setAttribute('aria-label', owned ? action + item.name : 'Purchase ' + item.name + ' for ' + foodPrice(item.price));
+        button.setAttribute('aria-label', owned ? action + name : 'Purchase ' + name + ' for ' + foodPrice(item.price));
         button.disabled = !accessories || !analyticsAccount || accessoryPending;
       }
     }
@@ -1149,18 +1158,18 @@
           reward = { user: data.user, xp: savedXP(data.user) - previousXP };
         });
         if (!purchased) {
-          accessoryStatus.textContent = 'You need ' + foodPrice(item.price) + ' to buy ' + item.name + '.';
+          accessoryStatus.textContent = 'You need ' + foodPrice(item.price) + ' to buy ' + accessoryName(item) + '.';
           return;
         }
         setAccessories(reward.user);
         hunger.setUser(reward.user);
         totalXP = savedXP(reward.user);
         paint();
-        accessoryStatus.textContent = item.name + ' purchased. +' + reward.xp + ' EXP.';
+        accessoryStatus.textContent = accessoryName(item) + ' purchased. +' + reward.xp + ' EXP.';
       } catch (error) {
         accessoryStatus.textContent = error === alreadyOwned
-          ? 'You already own ' + item.name + '.'
-          : 'Could not buy ' + item.name + '. Please try again.';
+          ? 'You already own ' + accessoryName(item) + '.'
+          : 'Could not buy ' + accessoryName(item) + '. Please try again.';
       } finally {
         accessoryPending = false;
         paintAccessories();
@@ -1184,7 +1193,7 @@
         if (error || !data?.user) throw error || new Error('Missing updated account');
         setAccessories(data.user);
         hunger.setUser(data.user);
-        accessoryStatus.textContent = item.name + (removing ? ' unequipped.' : ' equipped.');
+        accessoryStatus.textContent = accessoryName(item) + (removing ? ' unequipped.' : ' equipped.');
       }
       try {
         if (navigator.locks) await navigator.locks.request(orbiesKey(analyticsAccount), saveEquipment);

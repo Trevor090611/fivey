@@ -1,7 +1,9 @@
 export const catAccessoriesKey = 'fivey_cat_accessories';
 export const catAccessoryCatalog = [
   { id: 'mini-party-hat', name: 'Mini Party Hat', slot: 'head', price: 4, xp: 50,
-    image: new URL('./cat-mini-party-hat.png', import.meta.url).href }
+    image: new URL('./cat-mini-party-hat.png', import.meta.url).href },
+  { id: 'crown', name: 'Crown', personalized: true, slot: 'head', price: 100, xp: 2000,
+    image: new URL('./cat-crown.png', import.meta.url).href }
 ];
 
 export function catAccessoriesFor(user) {

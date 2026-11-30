@@ -1,4 +1,4 @@
-import { catAccessoryLayers } from './cat-accessories.js';
+import { catAccessoryLayers } from './cat-accessories.js?v=2';
 
 const sprite = new URL('./grogy-toy-play.webp?v=2', import.meta.url);
 const framesPerSecond = 12;
