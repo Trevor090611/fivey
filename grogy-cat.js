@@ -1,5 +1,5 @@
 import { connectClient } from './auth-client.js';
-import { playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=sombrero1';
+import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=video-play1';
 import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=11';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
@@ -141,14 +141,15 @@ function watchCatToys(cat) {
     picture.src = toy.image;
     const request = { toy };
     pending = request;
-    picture.decode().then(() => {
+    Promise.all([loadToyAnimation(), picture.decode()]).then(([ready]) => {
       if (pending !== request) return;
       pending = undefined;
       if (!canPlay()) return;
       nextPlay = Date.now() + toyPlayInterval;
+      if (!ready) return;
       const bounds = cat.getBoundingClientRect();
       const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
-      const reach = bounds.width * .15;
+      const reach = bounds.width * .95;
       const rightSide = facesRight
         ? innerWidth - bounds.right >= reach || bounds.left < reach
         : bounds.left < reach;
