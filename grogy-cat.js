@@ -80,7 +80,8 @@ const loaf = `
 export const catToyOwnershipKey = 'fivey_cat_owned_toys';
 export const catToyCatalog = [
   { id: 'oversized-plushie', name: 'Oversized Plushie', image: new URL('./cat-oversized-plushie.png', import.meta.url).href, price: 5, xp: 10 },
-  { id: 'hard-plastic-chew-toy', name: 'Hard Plastic Chew Toy', image: new URL('./cat-hard-plastic-chew-toy.png', import.meta.url).href, price: 10, xp: 20 }
+  { id: 'hard-plastic-chew-toy', name: 'Hard Plastic Chew Toy', image: new URL('./cat-hard-plastic-chew-toy.png', import.meta.url).href, price: 10, xp: 20 },
+  { id: 'plain-rubber-ball', name: 'Plain Rubber Ball', image: new URL('./cat-plain-rubber-ball.png', import.meta.url).href, price: 13, xp: 30 }
 ];
 
 export function ownedCatToys(user) {
