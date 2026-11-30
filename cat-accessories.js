@@ -2,6 +2,8 @@ export const catAccessoriesKey = 'fivey_cat_accessories';
 export const catAccessoryCatalog = [
   { id: 'mini-party-hat', name: 'Mini Party Hat', slot: 'head', price: 4, xp: 50,
     image: new URL('./cat-mini-party-hat.png', import.meta.url).href },
+  { id: 'sombrero-hat', name: 'Sombrero Hat', slot: 'head', price: 8, xp: 100,
+    image: new URL('./cat-sombrero-hat.png', import.meta.url).href },
   { id: 'crown', name: 'Crown', personalized: true, slot: 'head', price: 100, xp: 2000,
     image: new URL('./cat-crown.png', import.meta.url).href }
 ];
@@ -32,7 +34,7 @@ export function dressCat(cat, user) {
 }
 
 // Sitting, sleeping, petting, and eating use the rig's own articulated head.
-// The sprite strips and toy clip have their own coordinates and inherit facing from their parents.
+// The sprite strips have their own coordinates and inherit facing from their parents.
 export const catAccessoryStyles = `
 .grogy-cat .cat-accessory-layer {
   position:absolute; z-index:2; pointer-events:none;
@@ -59,8 +61,5 @@ export const catAccessoryStyles = `
   14%, 68% { left:27%; top:21%; rotate:-13deg; }
   78% { left:28%; top:18%; rotate:-10deg; }
   100% { left:29%; top:16%; rotate:-7deg; }
-}
-.grogy-cat .cat-toy-clip {
-  --hat-width:18%; --hat-tilt:8deg;
 }
 `;

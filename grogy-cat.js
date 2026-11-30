@@ -1,6 +1,6 @@
 import { connectClient } from './auth-client.js';
-import { loadToyAnimation, playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=motion1';
-import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=2';
+import { playToyAnimation, toyAnimationStyles, toyPlayDuration } from './cat-toy-animation.js?v=sombrero1';
+import { catAccessoryLayers, catAccessoryStyles, dressCat } from './cat-accessories.js?v=3';
 
 // Grogy the cat: the button that opens the Grogy chat. Visitors can click it (it mews and opens the
 // chat) or drag it anywhere on the screen (it runs on all four legs while dragged). On its own it
@@ -141,15 +141,14 @@ function watchCatToys(cat) {
     picture.src = toy.image;
     const request = { toy };
     pending = request;
-    Promise.all([loadToyAnimation(), picture.decode()]).then(([ready]) => {
+    picture.decode().then(() => {
       if (pending !== request) return;
       pending = undefined;
       if (!canPlay()) return;
       nextPlay = Date.now() + toyPlayInterval;
-      if (!ready) return;
       const bounds = cat.getBoundingClientRect();
       const facesRight = parseFloat(getComputedStyle(cat).getPropertyValue('--facing')) < 0;
-      const reach = bounds.width * .95;
+      const reach = bounds.width * .15;
       const rightSide = facesRight
         ? innerWidth - bounds.right >= reach || bounds.left < reach
         : bounds.left < reach;
@@ -168,6 +167,7 @@ function watchCatToys(cat) {
     attributeFilter: ['data-state', 'data-petted', 'hidden']
   });
   cat.addEventListener('pointerdown', stop);
+  cat.addEventListener('keydown', stop);
   document.addEventListener('visibilitychange', refresh);
   reducedMotion.addEventListener?.('change', refresh);
 
