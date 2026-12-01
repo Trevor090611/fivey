@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./brand.css">
   <link rel="stylesheet" href="./auth.css?v=magenta2">
   <link rel="stylesheet" href="./fivey-chat.css?v=16">
-  <link rel="stylesheet" href="./cat-feeding.css?v=motion1">
+  <link rel="stylesheet" href="./cat-feeding.css?v=nom6">
   <style>
     :root[data-cat-page] {
       color-scheme: light;
@@ -538,7 +538,7 @@
   </main>
   <script type="module">
     import { analyticsAccount, authenticatedClient } from './auth-gate.js?v=streak-freeze1';
-    import { showCatMeal } from './cat-feeding.js?v=motion1';
+    import { showCatMeal } from './cat-feeding.js?v=nom6';
     import { catAccessoryCatalog, catAccessoriesFor, catAccessoriesKey } from './cat-accessories.js?v=11';
     import { cozySeatPrices, getCozySeats, orbiesKey, purchaseConsumable, selectCozySeat } from './orbies-wallet.js?v=sardines1';
     import { catMarkup, catHungerFor, catIdleSleepDelay, catToyCatalog, catToyOwnershipKey,
@@ -808,7 +808,8 @@
         scene.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
       }
       try {
-        await showCatMeal(portrait, food);
+        // A happy meow once Grogy has finished his food.
+        await showCatMeal(portrait, food, { onFinished: () => void playCatMeow() });
       } catch (error) {
         console.warn('The cat’s meal artwork could not be shown.', error);
       } finally {

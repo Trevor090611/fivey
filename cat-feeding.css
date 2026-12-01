@@ -1,3 +1,5 @@
+/* Grogy's meal. The motion itself (sniffing, bites, chewing, licking, hearts) runs from
+   cat-feeding.js on one timeline; this file places the food and draws the plate and crumbs. */
 .cat-portrait .grogy-cat[data-state="eating"] {
   z-index: 3;
 }
@@ -5,6 +7,17 @@
 .cat-portrait .grogy-cat[data-state="eating"] .cat-rig {
   --facing: 1;
   z-index: 2;
+}
+
+/* Grogy leans toward his food from his back paws, and his jaw opens down from the top lip. */
+.cat-portrait .grogy-cat[data-meal] .cat-rig {
+  transform-origin: 75% 100%;
+}
+
+.cat-meal-jaw {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
 }
 
 .cat-meal {
@@ -19,7 +32,7 @@
 
 .cat-meal-foreground { z-index: 3; }
 
-.cat-meal > * {
+.cat-meal > :is(.cat-meal-art, .cat-meal-can-front, .cat-meal-can-interior) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -27,10 +40,66 @@
   object-fit: contain;
 }
 
-.cat-meal-art {
+/* Plates sit on the floor in front of Grogy, so he lowers his head behind the food to bite it. */
+.cat-meal[data-kind="solid"] {
+  --meal-left: -27%;
+  --meal-top: 57%;
+  --meal-width: 64%;
+  z-index: 3;
+}
+
+.cat-meal[data-kind="solid"] .cat-meal-art {
   z-index: 1;
-  animation: grogy-meal-bites 5.2s ease-in-out both;
-  transform-origin: 57% 76%;
+  inset: 0 auto auto 9%;
+  width: 82%;
+  height: 87%;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 2px 1px #5a3a1f30);
+}
+
+/* Foods drawn with their own platter or bowl fill the whole space instead of sitting on a plate. */
+.cat-meal[data-dish] .cat-meal-art {
+  height: 100%;
+}
+
+.cat-meal-bowl-inside {
+  position: absolute;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #f6c447, #e19a1a 70%, #b87410);
+  box-shadow: inset 0 3px 3px #6b3d0855;
+  opacity: 0;
+}
+
+.cat-meal-plate {
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 62% 54% at 50% 46%, #fffdf8 0 70%, #ece6dc 85%, transparent 87%),
+    radial-gradient(ellipse at 50% 42%, #ffffff 0 55%, #dfe7ee 70%, #8fb0c8 86%, #6d92ad 94%);
+  box-shadow: 0 3px 4px #19271f33;
+}
+
+.cat-meal-crumb {
+  position: absolute;
+  z-index: 2;
+  width: 4.5%;
+  aspect-ratio: 1;
+  margin: -2.25% 0 0 -2.25%;
+  border-radius: 45% 55% 50% 40%;
+  box-shadow: inset -1px -1px 0 #0002;
+}
+
+.cat-meal-heart {
+  position: absolute;
+  z-index: 5;
+  top: 6%;
+  color: #ff5c86;
+  font: 700 17px/1 system-ui, sans-serif;
+  text-shadow: 0 1px 2px #7a1c3a55;
+  pointer-events: none;
 }
 
 .cat-meal[data-can] {
@@ -39,7 +108,7 @@
 
 .cat-meal[data-can="sardines"] {
   --meal-left: -13%;
-  --meal-top: 49%;
+  --meal-top: 42%;
   --meal-width: 74%;
   --meal-ratio: 9 / 10;
   --can-front: polygon(0 39%, 18% 39%, 72% 40%, 100% 30%, 100% 100%, 0 100%);
@@ -49,7 +118,7 @@
 
 .cat-meal[data-can="tuna"] {
   --meal-left: -21%;
-  --meal-top: 54%;
+  --meal-top: 46%;
   --meal-width: 77%;
   --can-front: polygon(0 36%, 6% 44%, 18% 49%, 33% 53%, 50% 54%, 67% 53%, 82% 49%, 94% 43%, 100% 36%, 100% 100%, 0 100%);
   --can-inside: polygon(8% 36%, 10% 30%, 14% 26%, 23% 25%, 35% 24%, 50% 23%, 55% 21%, 63% 21%, 75% 25%, 85% 29%, 91% 35%, 89% 41%, 82% 47%, 68% 51%, 50% 54%, 33% 52%, 18% 48%, 10% 42%);
@@ -58,17 +127,14 @@
 
 .cat-meal[data-can="pate"] {
   --meal-left: -23%;
-  --meal-top: 34%;
+  --meal-top: 28%;
   --meal-width: 84%;
   --can-front: polygon(20% 51%, 27% 58%, 38% 63%, 50% 65%, 62% 63%, 73% 58%, 80% 51%, 100% 100%, 0 100%);
   --can-inside: polygon(24% 54%, 26% 51%, 34% 48%, 42% 46%, 49% 47%, 57% 50%, 68% 54%, 72% 59%, 62% 63%, 50% 65%, 37% 63%, 28% 59%);
   --can-interior: radial-gradient(ellipse at 50% 55%, #a6a088, #6e6954 72%);
 }
 
-.cat-meal[data-can] .cat-meal-art,
-.cat-meal-can-front {
-  animation: grogy-meal-can 5.2s ease both;
-}
+.cat-meal[data-can] .cat-meal-art { z-index: 1; }
 
 .cat-meal-can-front {
   z-index: 3;
@@ -79,67 +145,15 @@
   z-index: 1;
   background: var(--can-interior);
   clip-path: var(--can-inside);
-  animation: grogy-meal-empty 5.2s ease both;
-}
-
-.cat-portrait .grogy-cat[data-meal] .cat-head {
-  animation: grogy-eat-head 5.2s ease-in-out both;
-}
-
-.cat-portrait .grogy-cat[data-meal="can"] {
-  --eat-depth: 32%;
-  --eat-tilt: -11deg;
-}
-
-.cat-portrait .grogy-cat[data-meal] .cat-lid {
-  animation: grogy-eat-eyes 5.2s ease-in-out both;
+  opacity: 0;
 }
 
 .cat-portrait .grogy-cat[data-meal] .cat-tongue {
-  animation: grogy-eat-mouth 5.2s ease-in-out both;
   visibility: visible;
   fill: #e9898c;
 }
 
-@keyframes grogy-eat-head {
-  0%, 8%, 96%, 100% { translate: 0 0; rotate: 0deg; }
-  23%, 36%, 50%, 64%, 76% { translate: -12% var(--eat-depth, 28%); rotate: var(--eat-tilt, -8deg); }
-  28%, 42%, 56%, 70% { translate: -11% calc(var(--eat-depth, 28%) - 5%); rotate: -4deg; }
-  86% { translate: -4% 8%; rotate: -3deg; }
-}
-
-@keyframes grogy-eat-eyes {
-  0%, 13%, 91%, 100% { transform: scaleY(0); }
-  22%, 81% { transform: scaleY(1); }
-}
-
-@keyframes grogy-eat-mouth {
-  0%, 17%, 26%, 40%, 54%, 68%, 79%, 100% { opacity: 0; }
-  22%, 35%, 49%, 63%, 75% { opacity: 1; }
-}
-
-@keyframes grogy-meal-bites {
-  0% { opacity: 0; scale: .75; }
-  9%, 24% { opacity: 1; scale: 1; }
-  29%, 40% { opacity: 1; scale: .8; }
-  45%, 55% { opacity: 1; scale: .59; }
-  60%, 70% { opacity: 1; scale: .36; }
-  77%, 100% { opacity: 0; scale: .12; }
-}
-
-@keyframes grogy-meal-can {
-  0%, 100% { opacity: 0; }
-  9%, 97% { opacity: 1; }
-}
-
-@keyframes grogy-meal-empty {
-  0%, 38%, 100% { opacity: 0; }
-  76%, 91% { opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .cat-portrait .grogy-cat[data-meal] :is(.cat-head, .cat-lid, .cat-tongue),
-  .cat-meal > * { animation: none; }
   .cat-portrait .grogy-cat[data-meal] .cat-tongue,
   .cat-meal-can-interior { visibility: hidden; }
 }
