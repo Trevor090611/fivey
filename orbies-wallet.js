@@ -55,6 +55,14 @@ export async function purchaseConsumable(account, amount, fulfill) {
   return navigator.locks ? navigator.locks.request(key, purchase) : purchase();
 }
 
+export function addOrbies(account, amount) {
+  if (!account || !Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid Orbies reward');
+  return updateWallet(account, wallet => {
+    wallet.balance += amount;
+    return wallet.balance;
+  });
+}
+
 export function spendOrbies(account, amount) {
   if (!account || !Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid Orbies payment');
   return updateWallet(account, wallet => {

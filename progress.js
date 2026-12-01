@@ -1,4 +1,4 @@
-import { analyticsAccount } from './auth-gate.js?v=orbie-controls2';
+import { analyticsAccount } from './auth-gate.js?v=streak-freeze1';
 import { createChest, qualifiesForChest } from './orbies-wallet.js?v=practice-chest70';
 import { units, unitPool } from './practice-units.js?v=13';
 import { renderPracticePlot } from './practice-plot.js?v=1';

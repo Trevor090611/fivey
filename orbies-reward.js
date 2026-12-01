@@ -1,4 +1,4 @@
-import { analyticsAccount } from './auth-gate.js?v=orbies-chest1';
+import { analyticsAccount } from './auth-gate.js?v=streak-freeze1';
 import { clickChest, clicksToOpen, getChest } from './orbies-wallet.js?v=practice-chest70';
 
 const id = new URLSearchParams(location.search).get('chest');

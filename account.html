@@ -58,11 +58,61 @@ footer{border-top:1px solid var(--line);padding:22px 0 30px;font-size:14px;color
 .study-planner input[type="checkbox"]{accent-color:#294735}
 .study-actions{display:flex;gap:10px;flex-wrap:wrap}
 .study-status:not(:empty){margin-top:10px;color:var(--muted)}
+.streak-calendar{padding:26px 0 0}
+.streak-calendar[hidden]{display:none}
+.streak-calendar-card{padding:clamp(14px,3vw,24px);border:1px solid var(--line);border-radius:16px;background:var(--white)}
+.streak-calendar-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:16px}
+.streak-calendar-head h2{font-size:clamp(22px,3vw,30px)}
+.streak-calendar-nav{display:flex;align-items:center;gap:8px}
+.streak-calendar-month{min-width:9.5em;text-align:center;font-weight:750}
+.streak-calendar-nav button{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:2px solid #294735;border-radius:8px;font:inherit;font-size:20px;font-weight:800;line-height:1;cursor:pointer}
+.streak-calendar-nav button:disabled{cursor:not-allowed;opacity:.4}
+.streak-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,8px);margin:0;padding:0;list-style:none}
+.streak-calendar-weekday{padding-bottom:2px;color:var(--muted);font-size:clamp(11px,1.6vw,14px);font-weight:750;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+.streak-calendar-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1vw,8px);min-width:0;min-height:clamp(64px,10vw,92px);padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.streak-calendar-day.is-blank{border-color:transparent;background:transparent}
+.streak-calendar-day.is-today{border:2px solid #294735}
+.streak-calendar-date{font-size:clamp(14px,2vw,18px);font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+.streak-calendar-mark{display:block;flex:none;width:clamp(14px,2.4vw,20px);height:clamp(14px,2.4vw,20px);border-radius:50%}
+.streak-calendar-day[data-state="signed-in"] .streak-calendar-date{color:#1f9a47}
+.streak-calendar-day[data-state="signed-in"] .streak-calendar-mark{background:#22b14c}
+.streak-calendar-day[data-state="missed"] .streak-calendar-mark{border:2px solid #e03131;background:transparent}
+.streak-calendar-day[data-state="frozen"] .streak-calendar-date{color:#3b93c8}
+.streak-calendar-day[data-state="frozen"] .streak-calendar-mark{width:clamp(24px,3.6vw,32px);height:clamp(24px,3.6vw,32px);margin-block:-5px;border-radius:0;background:url("./streak-freeze.png?v=1") center/contain no-repeat}
+.streak-calendar-day[data-state="none"] .streak-calendar-date{color:var(--muted);opacity:.7}
+.streak-calendar-legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px;font-weight:650}
+.streak-calendar-legend li{display:flex;align-items:center;gap:8px}
+.streak-calendar-legend .streak-calendar-day{display:contents}
+.streak-calendar-legend .streak-calendar-mark[data-legend="frozen"]{margin-block:0}
+.streak-calendar-today{min-width:0!important;width:auto!important;padding-inline:12px!important;font-size:15px!important}
+.streak-calendar-rewards{display:flex;align-items:center;justify-content:center;gap:2px}
+.streak-calendar-reward{display:block;flex:none;width:clamp(24px,3.6vw,32px);height:clamp(24px,3.6vw,32px);margin-block:-5px;object-fit:contain}
+.streak-calendar-legend .streak-calendar-reward{width:26px;height:26px;margin:0}
+.streak-calendar-reward-wrap{position:relative;display:block;border-radius:6px;cursor:help}
+.streak-calendar-reward-wrap:focus-visible{outline:3px solid #467335;outline-offset:2px}
+.streak-calendar-tooltip{display:none;position:absolute;z-index:5;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(220px,70vw);padding:8px 10px;border-radius:8px;background:#19271f;color:#fff;box-shadow:0 6px 18px #19271f40;font-size:13px;font-weight:700;line-height:1.35;text-align:center;white-space:normal;pointer-events:none}
+.streak-calendar-tooltip::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#19271f}
+.streak-calendar-reward-wrap[data-align="start"] .streak-calendar-tooltip{left:-6px;transform:none}
+.streak-calendar-reward-wrap[data-align="start"] .streak-calendar-tooltip::after{left:20px}
+.streak-calendar-reward-wrap[data-align="end"] .streak-calendar-tooltip{left:auto;right:-6px;transform:none}
+.streak-calendar-reward-wrap[data-align="end"] .streak-calendar-tooltip::after{left:auto;right:14px;margin-left:0}
+.streak-calendar-reward-wrap:is(:hover,:focus-visible) .streak-calendar-tooltip{display:block}
+:root[data-fivey-dark] .streak-calendar-tooltip{background:var(--fivey-cyan);color:#080e17}
+:root[data-fivey-dark] .streak-calendar-tooltip::after{border-top-color:var(--fivey-cyan)}
+.streak-calendar-journey{max-width:100%;padding:2px 3px;border-radius:6px;background:#fff1d6;color:#a34313;font-size:clamp(8px,1.3vw,12px);font-weight:800;line-height:1.15;letter-spacing:-.02em;text-align:center;overflow-wrap:normal;word-break:normal}
+@media(max-width:520px){.streak-calendar-journey{padding-inline:1px;font-size:7.5px}}
+.streak-calendar-day.is-journey-start{border:2px solid #f08c00}
+:root[data-fivey-dark] .streak-calendar-journey{background:#3a2a12;color:#ffc46b}
+:root[data-fivey-dark] :is(.streak-calendar-card,.streak-calendar-day:not(.is-blank)){background:var(--paper);border-color:var(--line)}
+:root[data-fivey-dark] .streak-calendar-day.is-today{border-color:var(--fivey-cyan)}
+:root[data-fivey-dark] .streak-calendar-day[data-state="signed-in"] .streak-calendar-date{color:#5ee08a}
+:root[data-fivey-dark] .streak-calendar-day[data-state="frozen"] .streak-calendar-date{color:#7cc4ec}
+:root[data-fivey-dark] .streak-calendar-day[data-state="missed"] .streak-calendar-mark{border-color:#ff6b6b}
 </style>
 <link rel="stylesheet" href="./fivey-chat.css?v=16">
 <script type="module" src="./fivey-chat.js?v=26"></script>
 <link rel="stylesheet" href="./auth.css?v=magenta2">
-<script type="module" src="./auth-gate.js?v=orbie-controls2"></script>
+<script type="module" src="./auth-gate.js?v=streak-freeze1"></script>
 <link rel="stylesheet" href="./site-footer.css?v=2">
 </head>
 <body>
@@ -81,6 +131,29 @@ footer{border-top:1px solid var(--line);padding:22px 0 30px;font-size:14px;color
       </div>
     </div>
   </section>
+<section class="streak-calendar" aria-labelledby="streak-calendar-title" hidden>
+  <div class="wrap">
+    <div class="streak-calendar-card">
+      <div class="streak-calendar-head">
+        <h2 id="streak-calendar-title">Sign-in Calendar</h2>
+        <div class="streak-calendar-nav">
+          <button type="button" id="streak-calendar-prev" aria-label="Previous month">‹</button>
+          <span class="streak-calendar-month" id="streak-calendar-month" aria-live="polite"></span>
+          <button type="button" id="streak-calendar-next" aria-label="Next month">›</button>
+          <button type="button" class="streak-calendar-today" id="streak-calendar-today">Today</button>
+        </div>
+      </div>
+      <ol class="streak-calendar-grid" id="streak-calendar-grid" aria-labelledby="streak-calendar-month"></ol>
+      <ul class="streak-calendar-legend" aria-label="Calendar key">
+        <li><span class="streak-calendar-day" data-state="signed-in"><span class="streak-calendar-mark" aria-hidden="true"></span></span>Signed in</li>
+        <li><span class="streak-calendar-day" data-state="missed"><span class="streak-calendar-mark" aria-hidden="true"></span></span>Missed</li>
+        <li><span class="streak-calendar-day" data-state="frozen"><span class="streak-calendar-mark" data-legend="frozen" aria-hidden="true"></span></span>Streak Freeze used</li>
+        <li><img class="streak-calendar-reward" src="./streak-freeze.png?v=1" alt="">Free Streak Freeze day</li>
+        <li><img class="streak-calendar-reward" src="./orbies-coin.png?v=1" alt="">7 Orbies bonus day</li>
+      </ul>
+    </div>
+  </div>
+</section>
 <section class="study-planner" aria-label="Study plan">
   <div class="wrap">
     <button type="button" id="study-toggle" aria-expanded="false" aria-controls="study-form" hidden>Plan My Study</button>
@@ -123,7 +196,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 30px;font-size:14px;color
   </nav>
 </footer>
 <script type="module">
-import { analyticsAccount } from './auth-gate.js?v=orbie-controls2';
+import { analyticsAccount } from './auth-gate.js?v=streak-freeze1';
 
 const subjects = [
   'AP Biology', 'AP Environmental Science', 'AP Chemistry', 'AP Physics 1',
@@ -386,6 +459,161 @@ if (analyticsAccount) {
   });
 }
 </script>
-<script type="module" src="./account-analytics.js?v=11"></script>
+<script type="module">
+import {
+  analyticsAccount, streakRecord, streakDayKey, accountCreatedAt,
+  freeFreezeEvery, orbiesBonusEvery, orbiesBonusAmount
+} from './auth-gate.js?v=streak-freeze1';
+
+const section = document.querySelector('.streak-calendar');
+const grid = document.querySelector('#streak-calendar-grid');
+const monthLabel = document.querySelector('#streak-calendar-month');
+const previousButton = document.querySelector('#streak-calendar-prev');
+const nextButton = document.querySelector('#streak-calendar-next');
+const todayButton = document.querySelector('#streak-calendar-today');
+const freezeIconUrl = './streak-freeze.png?v=1';
+const orbieIconUrl = './orbies-coin.png?v=1';
+const formatMonth = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+const formatDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+const formatWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+const stateLabels = { 'signed-in': 'signed in', missed: 'missed', frozen: 'Streak Freeze used', none: 'no record' };
+
+let record = null;
+const today = new Date();
+let shown = new Date(today.getFullYear(), today.getMonth(), 1);
+
+function render() {
+  if (!record) return;
+  const signedIn = new Set(record.days);
+  const frozen = new Set(record.frozen);
+  const todayKey = streakDayKey(today);
+  // Days before the first recorded sign-in have no record, so they show no circle.
+  const firstDay = [...record.days, ...record.frozen].sort()[0] ?? todayKey;
+  const journeyDay = accountCreatedAt ? streakDayKey(accountCreatedAt) : '';
+  // Upcoming rewards if the user keeps signing in every day (today is already counted).
+  const daysAhead = every => every - (record.count % every);
+  const freezeDay = streakDayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysAhead(freeFreezeEvery)));
+  const bonusDay = streakDayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysAhead(orbiesBonusEvery)));
+  const year = shown.getFullYear();
+  const month = shown.getMonth();
+  monthLabel.textContent = formatMonth.format(shown);
+  todayButton.disabled = year === today.getFullYear() && month === today.getMonth();
+
+  const cells = [];
+  for (let weekday = 0; weekday < 7; weekday++) {
+    const heading = document.createElement('li');
+    heading.className = 'streak-calendar-weekday';
+    heading.setAttribute('aria-hidden', 'true');
+    heading.textContent = formatWeekday.format(new Date(2026, 10, 1 + weekday)); // Nov 1 2026 is a Sunday
+    cells.push(heading);
+  }
+  const leading = new Date(year, month, 1).getDay();
+  for (let index = 0; index < leading; index++) {
+    const blank = document.createElement('li');
+    blank.className = 'streak-calendar-day is-blank';
+    blank.setAttribute('aria-hidden', 'true');
+    cells.push(blank);
+  }
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  for (let date = 1; date <= daysInMonth; date++) {
+    const day = new Date(year, month, date);
+    const key = streakDayKey(day);
+    let state = 'none';
+    if (signedIn.has(key)) state = 'signed-in';
+    else if (frozen.has(key)) state = 'frozen';
+    else if (key >= firstDay && key < todayKey) state = 'missed';
+    const cell = document.createElement('li');
+    cell.className = 'streak-calendar-day';
+    cell.dataset.state = state;
+    if (key === todayKey) {
+      cell.classList.add('is-today');
+      cell.setAttribute('aria-current', 'date');
+    }
+    const notes = [stateLabels[state]];
+    const number = document.createElement('span');
+    number.className = 'streak-calendar-date';
+    number.setAttribute('aria-hidden', 'true');
+    number.textContent = date;
+    cell.append(number);
+    if (state !== 'none') {
+      const mark = document.createElement('span');
+      mark.className = 'streak-calendar-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      cell.append(mark);
+    }
+    const rewards = [];
+    const rewardLabel = (days, prize) =>
+      'Log in ' + days + ' more ' + (days === 1 ? 'day' : 'days') + ' to earn ' + prize + '! :D';
+    if (key === freezeDay) {
+      rewards.push([freezeIconUrl, rewardLabel(daysAhead(freeFreezeEvery), 'a FREE Streak Freeze')]);
+    }
+    if (key === bonusDay) {
+      rewards.push([orbieIconUrl, rewardLabel(daysAhead(orbiesBonusEvery), orbiesBonusAmount + ' Orbies')]);
+    }
+    if (rewards.length) {
+      const icons = document.createElement('span');
+      icons.className = 'streak-calendar-rewards';
+      // Keep hover labels inside the calendar on the outer columns.
+      const align = day.getDay() <= 1 ? 'start' : day.getDay() >= 5 ? 'end' : 'center';
+      for (const [src, label] of rewards) {
+        const reward = document.createElement('span');
+        reward.className = 'streak-calendar-reward-wrap';
+        reward.tabIndex = 0;
+        reward.dataset.align = align;
+        const icon = document.createElement('img');
+        icon.className = 'streak-calendar-reward';
+        icon.src = src;
+        icon.alt = '';
+        const tip = document.createElement('span');
+        tip.className = 'streak-calendar-tooltip';
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = label;
+        reward.setAttribute('aria-label', label);
+        reward.append(icon, tip);
+        icons.append(reward);
+        notes.push(label);
+      }
+      cell.append(icons);
+    }
+    if (key === journeyDay) {
+      cell.classList.add('is-journey-start');
+      const journey = document.createElement('span');
+      journey.className = 'streak-calendar-journey';
+      journey.textContent = 'Journey Starts Here!';
+      journey.setAttribute('aria-hidden', 'true');
+      cell.append(journey);
+      notes.push('you joined Fivey — Journey Starts Here!');
+    }
+    cell.setAttribute('aria-label', formatDay.format(day) + ': ' + notes.join('; '));
+    cells.push(cell);
+  }
+  grid.replaceChildren(...cells);
+}
+
+function show(next) {
+  if (!next) return;
+  record = next;
+  section.hidden = false;
+  render();
+}
+
+if (analyticsAccount && analyticsAccount !== 'guest') {
+  window.addEventListener('fivey:streak-updated', event => show(event.detail));
+  show(streakRecord);
+  previousButton.addEventListener('click', () => {
+    shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1);
+    render();
+  });
+  nextButton.addEventListener('click', () => {
+    shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1);
+    render();
+  });
+  todayButton.addEventListener('click', () => {
+    shown = new Date(today.getFullYear(), today.getMonth(), 1);
+    render();
+  });
+}
+</script>
+<script type="module" src="./account-analytics.js?v=11-sf1"></script>
 </body>
 </html>

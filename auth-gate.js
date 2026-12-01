@@ -1,4 +1,4 @@
-import { getOrbiesBalance, orbiesKey } from './orbies-wallet.js';
+import { addOrbies, getOrbiesBalance, orbiesKey, purchaseConsumable } from './orbies-wallet.js?v=streak-rewards1';
 import { authConfig } from './auth-config.js?v=2';
 import { completed, connectClient, login, rememberDestination } from './auth-client.js';
 import { syncAccountData } from './account-data.js?v=16';
@@ -64,8 +64,53 @@ const subjects = [
 ];
 
 // Streaks are saved on the account (Supabase user metadata) so every device sees the same count.
+// The record also holds Streak Freezes and the sign-in history shown on the My Account calendar.
 const streakWindowMs = 24 * 60 * 60 * 1000;
 const streakActivityWriteMs = 10 * 60 * 1000;
+export const maxStreakFreezes = 2;
+export const streakFreezePrice = 10;
+export const freeFreezeEvery = 10;
+// Signing in earns 1 Orbie a day; every 14th day in a row earns 7 Orbies instead.
+export const dailySignInOrbies = 1;
+export const orbiesBonusEvery = 14;
+export const orbiesBonusAmount = 7;
+const streakHistoryLimit = 800;
+
+// The latest streak record and the account's sign-up time (read by the My Account calendar).
+export let streakRecord = null;
+export let accountCreatedAt = null;
+
+export function signInOrbiesFor(count) {
+  return count > 0 && count % orbiesBonusEvery === 0 ? orbiesBonusAmount : dailySignInOrbies;
+}
+
+// Local calendar day as YYYY-MM-DD.
+export function streakDayKey(time) {
+  const date = new Date(time);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+}
+
+function shiftDays(time, days) {
+  const date = new Date(time);
+  date.setDate(date.getDate() + days);
+  return date.getTime();
+}
+
+function dayList(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))]
+    .sort().slice(-streakHistoryLimit);
+}
+
+// Calendar days strictly between two times (the days that were skipped).
+function daysMissedBetween(earlier, later) {
+  const start = new Date(earlier);
+  const end = new Date(later);
+  const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.max(0, Math.round((endDay - startDay) / streakWindowMs) - 1);
+}
 
 function normalizeStreak(record) {
   if (!record || typeof record !== 'object') return null;
@@ -75,8 +120,26 @@ function normalizeStreak(record) {
   // The oldest browser-only records saved a day number instead of a time.
   if (!Number.isFinite(countedAt) && Number.isFinite(record.day)) countedAt = record.day * streakWindowMs;
   if (!Number.isFinite(countedAt)) return null;
-  const lastActiveAt = Number(record.lastActiveAt);
-  return { count, countedAt, lastActiveAt: Number.isFinite(lastActiveAt) ? Math.max(lastActiveAt, countedAt) : countedAt };
+  const parsedLastActive = Number(record.lastActiveAt);
+  const lastActiveAt = Number.isFinite(parsedLastActive) ? Math.max(parsedLastActive, countedAt) : countedAt;
+  const freezes = Number(record.freezes);
+  let days = dayList(record.days);
+  if (!Array.isArray(record.days)) {
+    // Records from before the calendar existed: the current streak's days were all sign-in days.
+    const backfill = [streakDayKey(lastActiveAt)];
+    for (let index = 0; index < Math.min(count, streakHistoryLimit); index++) {
+      backfill.push(streakDayKey(shiftDays(countedAt, -index)));
+    }
+    days = dayList(backfill);
+  }
+  return {
+    count, countedAt, lastActiveAt,
+    freezes: Number.isSafeInteger(freezes) ? Math.min(Math.max(freezes, 0), maxStreakFreezes) : 0,
+    days,
+    frozen: dayList(record.frozen),
+    // The last day the daily sign-in Orbies were paid.
+    rewardedDay: typeof record.rewardedDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.rewardedDay) ? record.rewardedDay : ''
+  };
 }
 
 function streakIsAlive(record, now) {
@@ -89,7 +152,15 @@ function mergeStreaks(saved, local, now) {
   const best = streakIsAlive(saved, now) === streakIsAlive(local, now)
     ? (local.count > saved.count ? local : saved)
     : (streakIsAlive(saved, now) ? saved : local);
-  return { ...best, lastActiveAt: Math.max(saved.lastActiveAt, local.lastActiveAt) };
+  // Freezes and freeze history only ever live on the account.
+  return {
+    ...best,
+    lastActiveAt: Math.max(saved.lastActiveAt, local.lastActiveAt),
+    freezes: saved.freezes,
+    days: dayList([...saved.days, ...local.days]),
+    frozen: saved.frozen,
+    rewardedDay: saved.rewardedDay
+  };
 }
 
 function sameLocalDay(a, b) {
@@ -99,15 +170,64 @@ function sameLocalDay(a, b) {
     first.getDate() === second.getDate();
 }
 
+// Every 10 sign-in days in a row earns a free Streak Freeze (up to the maximum held).
+function awardFreeFreeze(record) {
+  if (record.count > 0 && record.count % freeFreezeEvery === 0) {
+    return { ...record, freezes: Math.min(record.freezes + 1, maxStreakFreezes) };
+  }
+  return record;
+}
+
 function streakAfterVisit(previous, now) {
-  if (!previous) return { count: 1, countedAt: now, lastActiveAt: now };
-  // More than 24 hours without visiting while signed in breaks the streak.
-  if (now - previous.lastActiveAt > streakWindowMs) return { count: 0, countedAt: now, lastActiveAt: now };
+  const today = streakDayKey(now);
+  if (!previous) return { count: 1, countedAt: now, lastActiveAt: now, freezes: 0, days: [today], frozen: [], rewardedDay: '' };
+  const visited = { ...previous, days: dayList([...previous.days, today]) };
+  // More than 24 hours without visiting while signed in breaks the streak,
+  // unless the account holds enough Streak Freezes to cover every missed day.
+  if (now - previous.lastActiveAt > streakWindowMs) {
+    const missed = daysMissedBetween(previous.lastActiveAt, now);
+    if (previous.freezes > 0 && missed <= previous.freezes && now > previous.countedAt) {
+      const frozenDays = [];
+      for (let index = 1; index <= missed; index++) frozenDays.push(streakDayKey(shiftDays(previous.lastActiveAt, index)));
+      return awardFreeFreeze({
+        ...visited,
+        count: previous.count + 1,
+        countedAt: now,
+        lastActiveAt: now,
+        freezes: previous.freezes - missed,
+        frozen: dayList([...previous.frozen, ...frozenDays])
+      });
+    }
+    return { ...visited, count: 0, countedAt: now, lastActiveAt: now };
+  }
   // One increase per calendar day.
   if (now <= previous.countedAt || sameLocalDay(previous.countedAt, now)) {
-    return { ...previous, lastActiveAt: Math.max(previous.lastActiveAt, now) };
+    return { ...visited, lastActiveAt: Math.max(previous.lastActiveAt, now) };
   }
-  return { count: previous.count + 1, countedAt: now, lastActiveAt: now };
+  return awardFreeFreeze({ ...visited, count: previous.count + 1, countedAt: now, lastActiveAt: now });
+}
+
+// The count lives in fivey_streak (as before); freezes and the calendar history live in
+// fivey_streak_items, so older cached pages that rewrite fivey_streak cannot erase them.
+function readAccountStreak(user) {
+  const streak = user?.user_metadata?.fivey_streak;
+  const items = user?.user_metadata?.fivey_streak_items;
+  if (!streak || typeof streak !== 'object') return null;
+  return normalizeStreak(items && typeof items === 'object'
+    ? { ...streak, freezes: items.freezes, days: items.days, frozen: items.frozen, rewardedDay: items.rewardedDay }
+    : streak);
+}
+
+function streakMetadata(record) {
+  return {
+    fivey_streak: { count: record.count, countedAt: record.countedAt, lastActiveAt: record.lastActiveAt },
+    fivey_streak_items: { freezes: record.freezes, days: record.days, frozen: record.frozen, rewardedDay: record.rewardedDay }
+  };
+}
+
+function sameStreakRecord(a, b) {
+  return a.count === b.count && a.countedAt === b.countedAt && a.freezes === b.freezes &&
+    a.days.join() === b.days.join() && a.frozen.join() === b.frozen.join() && a.rewardedDay === b.rewardedDay;
 }
 
 function createStreakCounter(user, subjectTrigger, client) {
@@ -131,6 +251,7 @@ function createStreakCounter(user, subjectTrigger, client) {
   sparkles.append(trail);
   counter.append(fire, number, sparkles);
 
+  accountCreatedAt = Number.isFinite(Date.parse(user.created_at)) ? Date.parse(user.created_at) : null;
   const lockKey = 'fivey-streak:' + user.id;
   // Browser-only streaks from earlier versions; merged into the account once, then removed.
   const localKeys = ['fivey-sign-in-streak-v2:' + user.id, 'fivey-visit-streak-v1:' + user.id];
@@ -148,7 +269,7 @@ function createStreakCounter(user, subjectTrigger, client) {
         // Use the account details already loaded for this page.
       }
     }
-    const saved = normalizeStreak(currentUser.user_metadata?.fivey_streak);
+    const saved = readAccountStreak(currentUser);
     let local = null;
     try {
       for (const localKey of localKeys) {
@@ -158,13 +279,20 @@ function createStreakCounter(user, subjectTrigger, client) {
       // Browser storage is optional now that the streak lives on the account.
     }
     const previous = mergeStreaks(saved, local, now) ?? knownStreak;
-    const next = streakAfterVisit(previous, now);
-    const changed = !saved || local || next.count !== saved.count || next.countedAt !== saved.countedAt ||
-      next.lastActiveAt - saved.lastActiveAt >= streakActivityWriteMs;
+    let next = streakAfterVisit(previous, now);
+    // Pay today's sign-in Orbies once per day; the day is saved on the account first so
+    // other tabs and devices do not pay it again.
+    const today = streakDayKey(now);
+    const reward = client && next.rewardedDay !== today ? signInOrbiesFor(next.count) : 0;
+    if (reward) next = { ...next, rewardedDay: today };
+    const changed = !saved || local || !Array.isArray(currentUser.user_metadata?.fivey_streak_items?.days) ||
+      !sameStreakRecord(next, saved) || next.lastActiveAt - saved.lastActiveAt >= streakActivityWriteMs;
+    let savedToAccount = false;
     if (client && changed) {
       try {
-        const { data, error } = await client.auth.updateUser({ data: { fivey_streak: next } });
+        const { data, error } = await client.auth.updateUser({ data: streakMetadata(next) });
         if (error) throw error;
+        savedToAccount = true;
         if (data?.user) currentUser = data.user;
         if (local) {
           for (const localKey of localKeys) localStorage.removeItem(localKey);
@@ -173,17 +301,121 @@ function createStreakCounter(user, subjectTrigger, client) {
         // Show the updated count now; the next visit will try saving it again.
       }
     }
+    if (reward && savedToAccount) {
+      try {
+        await addOrbies(user.id, reward);
+      } catch {
+        // The Orbies display keeps its current balance when browser storage is unavailable.
+      }
+    } else if (reward) {
+      // Not saved, so the reward is retried on the next visit.
+      next = { ...next, rewardedDay: previous?.rewardedDay ?? '' };
+    }
     knownStreak = next;
     return { count: next.count, increased: next.count > (previous?.count ?? 0) };
   }
 
+  function locked(task) {
+    return navigator.locks ? navigator.locks.request(lockKey, task) : task();
+  }
+
+  // Streak Freeze shop shown when hovering the streak badge.
+  const menu = document.createElement('div');
+  menu.className = 'fivey-streak-menu';
+  menu.tabIndex = 0;
+  menu.setAttribute('role', 'group');
+  menu.setAttribute('aria-label', 'Daily streak and Streak Freezes');
+  const shop = document.createElement('div');
+  shop.className = 'fivey-streak-dropdown';
+  const item = document.createElement('div');
+  item.className = 'fivey-freeze-item';
+  const freezeIcon = document.createElement('img');
+  freezeIcon.className = 'fivey-freeze-icon';
+  freezeIcon.src = new URL('./streak-freeze.png?v=1', import.meta.url).href;
+  freezeIcon.alt = '';
+  freezeIcon.setAttribute('aria-hidden', 'true');
+  const itemText = document.createElement('div');
+  const itemName = document.createElement('strong');
+  itemName.className = 'fivey-freeze-name';
+  itemName.textContent = 'Streak Freeze';
+  const owned = document.createElement('span');
+  owned.className = 'fivey-freeze-owned';
+  itemText.append(itemName, owned);
+  item.append(freezeIcon, itemText);
+  const note = document.createElement('p');
+  note.className = 'fivey-freeze-note';
+  note.textContent = 'Protects your streak for one missed day. Hold up to ' + maxStreakFreezes +
+    '. Sign in ' + freeFreezeEvery + ' days in a row to earn one free!';
+  const buy = document.createElement('button');
+  buy.type = 'button';
+  buy.className = 'fivey-freeze-buy';
+  const shopStatus = document.createElement('p');
+  shopStatus.className = 'fivey-freeze-status';
+  shopStatus.setAttribute('role', 'status');
+  shop.append(item, note, buy, shopStatus);
+  menu.append(counter, shop);
+  let buying = false;
+
+  function renderShop() {
+    const freezes = knownStreak?.freezes ?? 0;
+    owned.textContent = freezes + ' / ' + maxStreakFreezes + ' owned';
+    const full = freezes >= maxStreakFreezes;
+    buy.textContent = full ? 'Maximum ' + maxStreakFreezes + ' owned' : 'Buy for ' + streakFreezePrice + ' Orbies';
+    buy.disabled = full || buying || !client || !knownStreak;
+  }
+
+  function publishStreak() {
+    if (!knownStreak) return;
+    streakRecord = knownStreak;
+    renderShop();
+    window.dispatchEvent(new CustomEvent('fivey:streak-updated', { detail: knownStreak }));
+  }
+
+  buy.addEventListener('click', async () => {
+    if (buy.disabled) return;
+    buying = true;
+    renderShop();
+    shopStatus.textContent = 'Buying…';
+    try {
+      const result = await locked(async () => {
+        const { data } = await client.auth.getUser();
+        if (data?.user) currentUser = data.user;
+        const record = readAccountStreak(currentUser) ?? knownStreak;
+        if (!record) throw new Error('Streak unavailable');
+        knownStreak = record;
+        if (record.freezes >= maxStreakFreezes) return 'full';
+        const paid = await purchaseConsumable(user.id, streakFreezePrice, async () => {
+          const updated = { ...record, freezes: record.freezes + 1 };
+          const { data: saved, error } = await client.auth.updateUser({ data: streakMetadata(updated) });
+          if (error) throw error;
+          if (saved?.user) currentUser = saved.user;
+          knownStreak = updated;
+        });
+        return paid ? 'purchased' : 'insufficient';
+      });
+      shopStatus.textContent = {
+        purchased: 'Streak Freeze added!',
+        full: 'You already hold the maximum of ' + maxStreakFreezes + '.',
+        insufficient: 'You need ' + streakFreezePrice + ' Orbies to buy a Streak Freeze.'
+      }[result];
+    } catch {
+      shopStatus.textContent = 'Could not buy a Streak Freeze. Your Orbies were not spent. Please try again.';
+    } finally {
+      buying = false;
+      publishStreak();
+      renderShop();
+    }
+  });
+  renderShop();
+
   async function renderStreak() {
     let state;
     try {
-      state = navigator.locks ? await navigator.locks.request(lockKey, recordVisit) : await recordVisit();
+      state = await locked(recordVisit);
     } catch {
       state = { count: knownStreak?.count ?? 0, increased: false };
     }
+    publishStreak();
     number.textContent = format.format(state.count);
     counter.setAttribute('aria-label', 'Daily streak: ' + number.textContent);
     // The account overview uses the same recorded streak as the header.
@@ -209,7 +441,7 @@ function createStreakCounter(user, subjectTrigger, client) {
   window.addEventListener('pageshow', event => {
     if (event.persisted) void renderStreak();
   });
-  return counter;
+  return menu;
 }
 
 function catNameFor(user) {
@@ -372,6 +604,23 @@ header nav:has(.fivey-subjects){display:flex;flex-direction:row;flex-wrap:wrap;a
   40%{opacity:1;transform:translateY(calc(var(--spark-drift,-4px) * .7)) scale(1.12) rotate(7deg)}
   75%{opacity:.75;transform:translateY(var(--spark-drift,-4px)) scale(.85) rotate(12deg)}
 }
+.fivey-streak-menu{position:relative;z-index:13;display:inline-flex;flex:none;align-items:center;outline-offset:3px;border-radius:8px}
+.fivey-streak-menu .fivey-streak{cursor:default}
+.fivey-streak-dropdown{display:none;position:absolute;z-index:20;inset-block-start:100%;inset-inline-end:0;box-sizing:border-box;width:250px;max-width:calc(100vw - 24px);padding:12px;border:2px solid #294735;border-radius:8px;background:#fff;color:#19271f;box-shadow:0 8px 22px #19271f30;font:15px/1.4 "DM Sans",system-ui,sans-serif;white-space:normal;text-align:start}
+.fivey-streak-menu:hover .fivey-streak-dropdown,.fivey-streak-menu:focus-within .fivey-streak-dropdown{display:grid;gap:8px}
+.fivey-freeze-item{display:flex;align-items:center;gap:10px}
+.fivey-freeze-icon{width:56px;height:56px;flex:none;object-fit:contain}
+.fivey-freeze-item div{display:grid;gap:2px}
+.fivey-freeze-name{color:#3b93c8;font-size:17px;font-weight:800}
+.fivey-freeze-owned{color:#4e5d52;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.fivey-freeze-note{margin:0;color:#4e5d52;font-size:13px}
+.fivey-freeze-buy{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:0;padding:8px 10px;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
+.fivey-freeze-buy:disabled{cursor:not-allowed;opacity:.65}
+.fivey-freeze-status{margin:0;font-size:13px;font-weight:650}
+.fivey-freeze-status:empty{display:none}
+:root[data-fivey-dark] .fivey-streak-dropdown{background:var(--paper);border-color:var(--fivey-cyan);color:var(--ink)}
+:root[data-fivey-dark] :is(.fivey-freeze-owned,.fivey-freeze-note){color:var(--muted)}
+:root[data-fivey-dark] .fivey-freeze-name{color:#7cc4ec}
 @media(prefers-reduced-motion:reduce){.fivey-streak.is-burning,.fivey-streak.is-burning::before,.fivey-streak.is-burning .fivey-streak-fire,.fivey-streak.is-burning .fivey-streak-sparkle-trail,.fivey-streak.is-burning .fivey-streak-sparkle-trail span{animation:none}}
 .fivey-subjects{position:relative;flex:none}
 .fivey-subjects-trigger{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;inline-size:7.5rem;min-block-size:44px;flex:none;cursor:pointer;white-space:nowrap;font:inherit;font-weight:700;line-height:1.55;border-radius:6px;padding:8px 10px;text-decoration:none}

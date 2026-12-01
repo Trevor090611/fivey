@@ -1,4 +1,4 @@
-import { analyticsAccount } from './auth-gate.js?v=orbies-chest1';
+import { analyticsAccount } from './auth-gate.js?v=streak-freeze1';
 import { getChest } from './orbies-wallet.js?v=chest20';
 
 const transferKey = 'fivey-orbies-arrival';
